@@ -18,7 +18,9 @@ const props = defineProps(exerciseViewProps)
 const emit = defineEmits(exerciseViewEmits)
 
 // Пока включён маркер, поля не отвечают на щелчки: указатель занят выделением
-function canAnswer(_key: string) { return !!props.interactive && !props.highlighter }
+function canAnswer(_key: string) {
+  return !!props.interactive && !props.highlighter && (props.type !== 'marks' || !!props.doc.tools?.length)
+}
 // Закрываем меню, только когда поле действительно закрылось, а не при каждом обновлении состояния с сервера
 watch(() => props.interactive, () => { openMenu.value = null })
 
@@ -27,7 +29,21 @@ const openMenu = ref<string | null>(null)
 
 // Слово (с пропусками и местом для запятой после него) не разрывается переносом строки
 const groups = computed(() => {
-  const result: { word: boolean; tokens: Token[] }[] = []
+  const result: { word: boolean; tokens: Token[]; role?: string }[] = []
+  if (props.type === 'members') {
+    for (const token of props.doc.tokens) {
+      const role = token.k === 'word' ? value(token.key) : undefined
+      const space = result.at(-1)
+      const previous = result.at(-2)
+      if (typeof role === 'string' && previous?.role === role && space?.tokens[0]?.k === 'space') {
+        result.pop()
+        previous.tokens.push(...space.tokens, token)
+      } else {
+        result.push({ word: false, tokens: [token], role: typeof role === 'string' ? role : undefined })
+      }
+    }
+    return result
+  }
   for (const t of props.doc.tokens) {
     const boundary = t.k === 'space' || t.k === 'br'
     const last = result.at(-1)
@@ -127,6 +143,12 @@ function slotOpening(key: string | undefined) {
   return key && !props.doc.numbered ? slotSides(value(key)).right : ''
 }
 
+function slotLabel(t: Extract<Token, { k: 'slot' }>) {
+  const text = slotText(t)
+  if (!props.doc.numbered) return text
+  return `(${slotNumber(t.key) ?? ''}${value(t.key) ? ` ${text.trim()} ` : ''})`
+}
+
 /** Щелчок по пробелу ставит или убирает запятую перед ним */
 function slotBefore(i: number) {
   const prev = props.doc.tokens[i - 1]
@@ -153,8 +175,8 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocClick))
     <span
       v-for="(g, gi) in groups"
       :key="g.tokens[0]!.i"
-      :data-g="gi" :data-token="g.tokens[0]!.i"
-      :class="{ 'word-group': g.word }"
+      :data-g="type === 'members' && g.role ? undefined : gi" :data-token="type === 'members' && g.role ? undefined : g.tokens[0]!.i"
+      :class="[g.role && toolClass(g.role), { 'word-group': g.word }]"
       ><template v-for="t in g.tokens" :key="t.i">
         <MarkText v-if="t.k === 'text'" :text="t.text" :start="pos(t)" :highlights="highlights" />
         <template v-else-if="t.k === 'space'"
@@ -222,8 +244,11 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocClick))
 
         <VerdictAnchor v-else-if="t.k === 'slot'" :k="t.key" :hide="openMenu === t.key" class="inline-block" :class="hlOf(t)" :data-m="pos(t)" data-atom data-menu>
           <button type="button" class="slot" :class="[itemClass(t.key), { filled: !!slotText(t), choosable: canAnswer(t.key) }]" :disabled="!canAnswer(t.key)" :data-key="t.key" @click="toggleSlot(t.key)">
-            <template v-if="doc.numbered">({{ slotNumber(t.key) ?? '' }}{{ value(t.key) ? ` ${slotText(t).trim()} ` : '' }})</template>
-            <template v-else-if="slotText(t)">{{ slotText(t) }}</template>
+            <template v-if="doc.numbered || slotText(t)">
+              <template v-for="(part, index) in slotLabel(t).split(/(—)/)" :key="index">
+                <span v-if="part === '—'" class="slot-dash">—</span><template v-else>{{ part }}</template>
+              </template>
+            </template>
             <span v-else-if="verdicts?.[t.key] === 'empty'" class="v-caret" aria-label="Не указано">‸</span>
           </button>
           <template #menu><Transition name="pop"><span v-if="openMenu === t.key" :ref="fitToViewport" class="menu">
@@ -236,11 +261,11 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocClick))
         </VerdictAnchor>
 
         <!-- слово — кнопка для клавиатуры (role="button"), но остаётся текстом: по нему работает маркер -->
-        <VerdictAnchor v-else-if="t.k === 'word'" :k="t.key" :hide="openMenu === t.key" class="inline-block" data-menu>
+        <VerdictAnchor v-else-if="t.k === 'word'" :k="t.key" :hide="openMenu === t.key" :class="{ 'inline-block': type !== 'members' }" data-menu :data-token="g.role ? t.i : undefined" :data-g="g.role ? gi : undefined">
           <span
             class="word"
             :class="[
-              value(t.key) ? toolClass(value(t.key) as string) : '',
+              type !== 'members' && value(t.key) ? toolClass(value(t.key) as string) : '',
               itemClass(t.key),
               { pickable: canAnswer(t.key) },
             ]"

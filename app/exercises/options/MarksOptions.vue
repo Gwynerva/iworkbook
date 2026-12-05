@@ -3,7 +3,7 @@ import type { ExerciseType } from '#shared/exercise'
 import { MARK_LABELS, MARK_STYLES, toolClass, type MarkStyle } from '#shared/exercise'
 import type { MarksContent } from '#shared/blocks/types'
 
-// Какие выделения доступны ученику; не выбрано ничего — доступны все
+// Палитра учителя для разметки ключа
 defineProps<{ type: ExerciseType }>()
 const content = defineModel<MarksContent>({ required: true })
 const patch = usePatch(content)
@@ -17,7 +17,7 @@ function toggle(tool: MarkStyle) {
 
 <template>
   <div class="flex flex-wrap gap-2 text-body-medium">
-    <span class="self-center text-on-surface-variant">Доступно ученику:</span>
+    <span class="self-center text-on-surface-variant">Выделения для разметки:</span>
     <button v-for="t in MARK_STYLES" :key="t" type="button" :aria-pressed="tools.includes(t)" :class="tools.includes(t) ? 'chip-selected' : 'chip'" @click="toggle(t)">
       <span :class="toolClass(t)">{{ MARK_LABELS[t] }}</span>
     </button>

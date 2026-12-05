@@ -1,5 +1,5 @@
 // «Выделить слова»: ученик выделяет слова жирным, курсивом, цветом или фоном.
-// Учитель выбирает, какие выделения доступны (tools); не выбрано ничего — доступны все.
+// tools задаёт палитру разметки ключа. Ученик получает только использованные в ключе стили.
 import type { MarksContent } from '../blocks/types'
 import { defineExercise } from './model'
 import { normalizeRoles, parseWords, registerTools, wordsTexts } from './words'
@@ -18,7 +18,7 @@ export const MARK_LABELS: Record<MarkStyle, string> = {
 }
 registerTools(Object.fromEntries(MARK_STYLES.map((style) => [style, { label: MARK_LABELS[style], class: `m-${style}` }])))
 
-/** Доступные ученику выделения: выбранные учителем или все */
+/** Палитра разметки: выбранные учителем стили или все */
 function available(tools: unknown): MarkStyle[] {
   const chosen = Array.isArray(tools) ? MARK_STYLES.filter((t) => tools.includes(t)) : []
   return chosen.length ? chosen : MARK_STYLES

@@ -4,13 +4,14 @@
 //   упражнение в тексте (с токенами) — символы текста и слов, а пробел, перенос строки и каждое
 //     поле ответа занимают по одной позиции;
 //   остальные упражнения — символы текстовых полей, идущих подряд (exerciseFields).
+import { theoryText } from './theory'
 import type { Doc, Token } from './exercise'
 import type { HighlightColor, HighlightRange } from './types'
 
 /** Текстовые поля упражнения без токенов и их место в размечаемом тексте */
 export function exerciseFields(doc: Doc) {
   const fields: { id: string; text: string; offset: number }[] = []
-  let offset = 0
+  let offset = doc.tokens.reduce((n,t) => n + tokenLength(t), 0)
   const add = (id: string, text: string) => { fields.push({ id, text, offset }); offset += text.length }
   if (doc.prompt) add('prompt', doc.prompt)
   doc.columns?.forEach((text, i) => add(`column:${i}`, text))
@@ -18,6 +19,10 @@ export function exerciseFields(doc: Doc) {
   doc.pairs?.forEach((p) => { add(`front:${p.key}`, p.front); if (p.back) add(`back:${p.key}`, p.back) })
   doc.match?.left.forEach((m) => { if (m.text) add(`match:${m.id}`, m.text) })
   doc.match?.right.forEach((m) => { if (m.text) add(`match:${m.id}`, m.text) })
+  if (doc.initialHtml) add('initial', theoryText(doc.initialHtml))
+  for (const row of doc.rows ?? []) for (const cell of row) if (cell.text.trim()) add(cell.id, cell.text)
+  if (doc.sample) add('sample', doc.sample)
+  if (doc.instruction) add('instruction', doc.instruction)
   return fields
 }
 
@@ -33,8 +38,8 @@ export function tokenStarts(doc: Doc): number[] {
 }
 
 export function annotationLength(doc: Doc) {
-  if (doc.tokens.length) return tokenStarts(doc).at(-1)!
-  return exerciseFields(doc).reduce((length, field) => length + field.text.length, 0)
+  const last = exerciseFields(doc).at(-1)
+  return last ? last.offset + last.text.length : tokenStarts(doc).at(-1)!
 }
 
 /** Закрасить отрезок [from, to) цветом или стереть (color = null). Отрезки не пересекаются и идут по порядку */

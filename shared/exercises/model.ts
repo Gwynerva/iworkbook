@@ -15,6 +15,10 @@ export type Token =
 
 /** Упражнение в том виде, в каком его показывают: без правильных ответов */
 export interface Doc {
+  instruction?: string
+  sample?: string
+  initialHtml?: string
+  rows?: import('../blocks/types').FillCell[][]
   tokens: Token[]
   /** Ключи интерактивных элементов по порядку */
   keys: string[]

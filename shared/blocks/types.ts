@@ -56,7 +56,13 @@ export interface PairsContent extends ExerciseBase {
   reverse?: boolean
 }
 
+export interface FillCell { id: string; text: string }
+export interface FillTableContent extends ExerciseBase { rows?: FillCell[][] }
+
 export interface ContentMap {
+  stress: ExerciseBase
+  editing: ExerciseBase
+  fillTable: FillTableContent
   section: SectionContent
   theory: TheoryContent
   link: LinkContent
@@ -73,7 +79,7 @@ export interface ContentMap {
 }
 
 /** Содержимое любого упражнения — для кода, который работает со всеми типами упражнений сразу */
-export type ExerciseContent = ExerciseBase & Partial<PunctuationContent & MarksContent & EssayContent & PairsContent & MatchingContent>
+export type ExerciseContent = ExerciseBase & Partial<PunctuationContent & MarksContent & EssayContent & PairsContent & MatchingContent & FillTableContent>
 
 export interface Block<T extends BlockType = BlockType> {
   /** Постоянный идентификатор, уникален в пределах тетради */

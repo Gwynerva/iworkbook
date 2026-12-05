@@ -87,6 +87,7 @@ describe('поиск в оглавлении', () => {
 
 describe('индекс блоков', () => {
   it('теория без тегов и сущностей', () => {
+    expect(htmlText('&constructor; &__proto__;')).toBe('&constructor; &__proto__;')
     expect(htmlText('<h2>Тема</h2><p>a&nbsp;&laquo;b&raquo;&#x2014;c</p>')).toBe('Тема a «b»—c')
   })
   it('блок редактора разбирается так же, как у ученика, и без ответов', () => {

@@ -2,7 +2,7 @@
 // Типу, у которого здесь нет записи, ничего особенного на сервере не нужно: упражнения целиком
 // описываются разобранной разметкой (Parsed) и проходят как есть.
 import { fileRecord } from './files'
-import { safeLinkUrl, safeTheoryHtml } from './safeHtml'
+import { safeLinkUrl, safeTheoryHtml, safeWritingHtml } from './safeHtml'
 import { annotationLength } from '#shared/annotations'
 import type { Parsed } from '#shared/exercise'
 import { theoryText } from '#shared/theory'
@@ -19,6 +19,7 @@ interface ServerBlock<T extends BlockType> {
 }
 
 const SERVER: { [T in BlockType]?: ServerBlock<T> } = {
+  editing: { secure: c => ({ ...c, text: safeWritingHtml(c.text) }), view: () => ({}) },
   theory: {
     secure: (c) => ({ html: safeTheoryHtml(c.html) }),
     view: (c) => ({ html: c.html }),

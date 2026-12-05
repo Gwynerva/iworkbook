@@ -5,6 +5,9 @@ import brackets from './brackets'
 import cards from './cards'
 import dictation from './dictation'
 import essay from './essay'
+import stress from './stress'
+import editing from './editing'
+import fillTable from './fillTable'
 import gaps from './gaps'
 import marks from './marks'
 import members from './members'
@@ -22,6 +25,9 @@ const EXERCISE_UI: Record<ExerciseType, ExerciseUi> = {
   table,
   matching,
   essay,
+  stress,
+  editing,
+  fillTable,
   cards,
   dictation,
 }

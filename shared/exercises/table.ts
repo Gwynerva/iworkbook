@@ -2,7 +2,7 @@
 import { defineExercise, shuffled, type ExerciseKey } from './model'
 
 export const table = defineExercise({
-  label: 'Таблица',
+  label: 'Сортировка',
   defaultTitle: 'Распределите слова по столбцам',
   parse({ text }) {
     const columns: string[] = []

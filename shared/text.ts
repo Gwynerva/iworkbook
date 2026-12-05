@@ -12,7 +12,10 @@ const ENTITIES: Record<string, string> = { nbsp: ' ', amp: '&', lt: '<', gt: '>
 /** Раскрыть HTML-сущности; неизвестные и неверные остаются как есть — так их показывает и браузер */
 export function decodeEntities(text: string) {
   return text.replace(/&(#x[\da-f]+|#\d+|\w+);/gi, (m, e: string) => {
-    if (e[0] !== '#') return ENTITIES[e.toLowerCase()] ?? m
+    if (e[0] !== '#') {
+      const name = e.toLowerCase()
+      return Object.hasOwn(ENTITIES, name) ? ENTITIES[name]! : m
+    }
     const n = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : Number(e.slice(1))
     return n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : m
   })
@@ -23,6 +26,11 @@ export function htmlText(html: string) {
   return decodeEntities(html.replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]*>/g, ' '))
     .replace(/\s+/g, ' ')
     .trim()
+}
+
+/** Граница абзаца разделяет слова, смена начертания внутри слова — нет. */
+export function writingText(html: string) {
+  return decodeEntities(html.replace(/<(?:br\b|\/(?:p|h[23]|li|blockquote)\b)[^>]*>/gi, ' ').replace(/<[^>]*>/g, '')).trim()
 }
 
 /** Видимый текст упражнения: слова, части скобок, карточки, столбцы, условие. Ответов здесь нет. */
@@ -37,6 +45,8 @@ export function docText(doc: Doc | undefined) {
     else if (t.k === 'space' || t.k === 'br') line += ' '
   }
   out.push(line)
+  if (doc.initialHtml) out.push(writingText(doc.initialHtml))
+  for (const row of doc.rows ?? []) for (const cell of row) out.push(cell.text)
   if (doc.prompt) out.push(doc.prompt)
   for (const c of doc.columns ?? []) out.push(c)
   for (const c of doc.cards ?? []) out.push(c.text)

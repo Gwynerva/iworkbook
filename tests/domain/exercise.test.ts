@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { annotationLength, applyHighlight, highlightPieces, isHighlighted, tokenStarts } from '../../shared/annotations'
+import { annotationLength, applyHighlight, exerciseFields, highlightPieces, isHighlighted, tokenStarts } from '../../shared/annotations'
 import { normalizeBlock } from '../../shared/blocks/canonical'
 import { evaluate, expectedText, parseExercise, score, slotSides } from '../../shared/exercise'
-import { docText } from '../../shared/text'
+import { docText, writingText } from '../../shared/text'
 
 describe('gaps', () => {
   const p = parseExercise('gaps', { text: 'уд/а/рать без оглядки, пол/о/а/скать\nзам/и/рать' })
@@ -85,6 +85,21 @@ describe('members', () => {
   it('проверяет роли', () => {
     expect(evaluate('members', p.doc, p.key, { w0: 'subj', w1: 'adv' }, true)).toEqual({ w0: 'ok', w1: 'bad', w2: 'empty' })
   })
+})
+
+describe('ударение', () => {
+  it('даёт слова без ключа и проверяет позицию гласной в каждом вхождении', () => {
+    const p = parseExercise('stress', { text: 'Иксы\nвсё-тАки Иксы ёлка ЁлкА' })
+    expect(p.doc.tokens.filter(t => t.k === 'word').map(t => t.text)).toEqual(['иксы','всё-таки','иксы','ёлка','ёлка'])
+    expect(p.key).toEqual({w0:0,w1:5,w2:0})
+    expect(p.errors).toHaveLength(2)
+    expect(evaluate('stress', p.doc, p.key, {w0:0,w1:2}, true)).toEqual({w0:'ok',w1:'bad',w2:'empty'})
+    expect(parseExercise('stress',{text:'Ёлка'}).key.w0).toBe(0)
+  })
+})
+
+it('не разделяет слово при смене начертания в редактируемом тексте', () => {
+  expect(writingText('<p>сл<strong>ов</strong>о</p><p>и&nbsp;пример</p>')).toBe('слово и пример')
 })
 
 describe('marks', () => {
@@ -216,6 +231,23 @@ describe('matching', () => {
 })
 
 describe('пометки маркером', () => {
+  it('добавляет инструкцию и образец после существующих позиций слов', () => {
+    const doc = parseExercise('stress', { text: 'Иксы тОрты', sample: 'раз', instruction: 'два' }).doc
+    expect(tokenStarts(doc)).toEqual([0, 4, 5, 10])
+    expect(exerciseFields(doc)).toEqual([
+      { id: 'sample', text: 'раз', offset: 10 },
+      { id: 'instruction', text: 'два', offset: 13 },
+    ])
+    expect(annotationLength(doc)).toBe(16)
+  })
+  it('размечает исходный текст и заполненные учителем ячейки', () => {
+    const { doc } = parseExercise('fillTable', { rows: [[
+      { id: 'c-a', text: 'кот' }, { id: 'c-b', text: '' }, { id: 'c-c', text: 'кит' },
+    ]] })
+    expect(exerciseFields(doc).map(f => [f.id, f.offset])).toEqual([['c-a', 0], ['c-c', 3]])
+    const edited = parseExercise('editing', { text: '<p>А<b>&amp;Б</b></p>', sample: 'обзор' }).doc
+    expect(exerciseFields(edited)[1]?.offset).toBe(3)
+  })
   it('закрашивает, перекрашивает, вырезает и сливает отрезки', () => {
     let r = applyHighlight([], 2, 5, 'yellow')
     r = applyHighlight(r, 5, 8, 'yellow')

@@ -71,15 +71,15 @@ function mark(v: 'known' | 'unknown') {
           answers?.[card.key] === 'known' ? 'ring-2 ring-success/50' : answers?.[card.key] === 'unknown' ? 'ring-2 ring-warning/50' : '',
         ]"
         :data-key="card.key"
-        @click="flipped = !flipped"
+        @click="!highlighter && (flipped = !flipped)"
       >
         <ExerciseText :doc="doc" :field="`${flipped !== backFirst ? 'back' : 'front'}:${card.key}`" :highlights="highlights" :highlighter="highlighter" @highlight="highlight" />
       </button>
       <p class="text-body-small text-on-surface-variant">{{ pos + 1 }} / {{ order.length }} · нажмите на карточку, чтобы перевернуть</p>
       <div class="flex items-center gap-2">
         <button type="button" class="icon-btn-outlined" title="Предыдущая карточка" aria-label="Предыдущая карточка" @click="go(-1)"><MaterialIcon name="chevron" class="rotate-180" /></button>
-        <button type="button" class="btn-tonal !bg-warning-container !text-on-warning-container" :data-key="card.key" @click="mark('unknown')">Не знаю</button>
-        <button type="button" class="btn-tonal !bg-success-container !text-on-success-container" :data-key="card.key" @click="mark('known')">Знаю</button>
+        <button type="button" class="btn-tonal !bg-warning-container !text-on-warning-container" :data-key="card.key" :disabled="!!highlighter" @click="mark('unknown')">Не знаю</button>
+        <button type="button" class="btn-tonal !bg-success-container !text-on-success-container" :data-key="card.key" :disabled="!!highlighter" @click="mark('known')">Знаю</button>
         <button type="button" class="icon-btn-outlined" title="Следующая карточка" aria-label="Следующая карточка" @click="go(1)"><MaterialIcon name="chevron" /></button>
       </div>
     </div>
@@ -88,7 +88,7 @@ function mark(v: 'known' | 'unknown') {
     </p>
 
     <details class="group text-body-medium">
-      <summary class="state-layer -ml-2 inline-flex h-9 list-none items-center gap-1 rounded-full pr-3 pl-2 text-label-large text-on-surface-variant [&::-webkit-details-marker]:hidden"><MaterialIcon name="expand" class="!size-5 -rotate-90 transition-transform group-open:rotate-0" />Все карточки</summary>
+      <summary class="state-layer -ml-2 inline-flex h-9 list-none items-center gap-1 rounded-full pr-3 pl-2 text-label-large text-on-surface-variant [&::-webkit-details-marker]:hidden"><MaterialIcon name="expand" class="row-chevron -rotate-90 group-open:rotate-0" />Все карточки</summary>
       <ul class="mt-2 divide-y divide-outline-variant">
         <li v-for="p in pairs" :key="p.key" class="flex items-center gap-3 py-2">
           <span class="w-4">{{ answers?.[p.key] === 'known' ? '✓' : answers?.[p.key] === 'unknown' ? '?' : '' }}</span>

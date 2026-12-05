@@ -32,6 +32,9 @@ const source: Block[] = normalizeBlocks([
   { id: 'l', type: 'link', title: 'Памятка', content: { url: '', fileId: 'doc-2', label: 'Памятка' } },
   { id: 'e', type: 'marks', title: 'Выделите', content: { text: 'Мама мыла раму', roles: { w0: 'bold' }, tools: ['bold', 'italic'] } },
   { id: 'lost', type: 'link', title: 'Нет файла', content: { url: 'https://example.com', fileId: 'missing', label: '' } },
+  { id: 'stress', type: 'stress', title: '', content: { text: 'Иксы добелА', vertical:true } },
+  { id: 'edit', type: 'editing', title: '', content: { text: '<p><em>Черновик</em></p>' } },
+  { id: 'fill', type: 'fillTable', title: '', content: { text: '', rows: [[{id:'c-a',text:'Значение'}, {id:'c-b',text:''}]] } },
 ])
 
 it('экспорт и импорт дают ту же тетрадь с новыми id блоков и файлов', () => {

@@ -39,7 +39,7 @@ function next(e: KeyboardEvent) {
         <input
           :value="value(p.key)"
           :readonly="!interactive"
-          :data-key="p.key"
+          :data-key="p.key" :data-presence-field="i"
           class="dictation-input"
           :class="verdictClass(verdicts?.[p.key])"
           v-bind="NO_SUGGEST"

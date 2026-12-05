@@ -6,6 +6,8 @@ import type { ContentMap, ExerciseBase, ExerciseContent } from '../blocks/types'
 import { brackets } from './brackets'
 import { cards } from './cards'
 import { dictation } from './dictation'
+import { stress } from './stress'
+import { editing, fillTable } from './writing'
 import { essay } from './essay'
 import { gaps } from './gaps'
 import { marks } from './marks'
@@ -24,6 +26,9 @@ export const EXERCISES = {
   table,
   matching,
   essay,
+  stress,
+  editing,
+  fillTable,
   cards,
   dictation,
 } satisfies ExerciseModules
@@ -47,7 +52,10 @@ export function exerciseModule(type: ExerciseType): ExerciseModule<ExerciseConte
 export type ExerciseSource = Partial<ExerciseContent>
 
 export function parseExercise(type: ExerciseType, source: ExerciseSource): Parsed {
-  return exerciseModule(type).parse({ ...source, text: source.text ?? '' })
+  const parsed = exerciseModule(type).parse({ ...source, text: source.text ?? '' })
+  if (source.instruction) parsed.doc.instruction = source.instruction
+  if (source.sample) parsed.doc.sample = source.sample
+  return parsed
 }
 
 export function isValidAnswer(type: ExerciseType, value: unknown): boolean {

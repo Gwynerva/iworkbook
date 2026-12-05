@@ -3,9 +3,10 @@
 // сравнение не влияют. На этом держится правило «вернулись к прежнему состоянию — правок нет».
 import { blockDefinition, isBlockType, sectionLevel } from './registry'
 import type { Block } from './types'
+import { BlockError } from './error'
 
 /** Ошибка формы данных: сервер отвечает на неё 400, импорт — сообщением о негодном файле */
-export class BlockError extends Error {}
+export { BlockError }
 
 /** JSON с отсортированными ключами; undefined-поля опускаются */
 export function canonical(value: unknown): string {

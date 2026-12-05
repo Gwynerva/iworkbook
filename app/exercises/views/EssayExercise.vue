@@ -40,7 +40,7 @@ const words = computed(() => countWords(text.value))
 <template>
   <div class="space-y-2">
     <p v-if="doc.prompt" class="whitespace-pre-wrap"><ExerciseText :doc="doc" field="prompt" :highlights="highlights" :highlighter="highlighter" @highlight="(from, to, color) => emit('highlight', from, to, color)" /></p>
-    <textarea
+    <textarea data-presence-field="0"
       ref="area"
       v-model="text"
       rows="4"
