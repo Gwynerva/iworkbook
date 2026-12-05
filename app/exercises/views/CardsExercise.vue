@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import type { ExerciseViewEmits, ExerciseViewProps } from '../view'
+import { exerciseViewEmits, exerciseViewProps } from '../view'
 
 // Флеш-карточки: щелчок переворачивает карточку, «Знаю / Не знаю» отмечает её и переходит к следующей
-const props = defineProps<ExerciseViewProps>()
-const emit = defineEmits<ExerciseViewEmits>()
+const props = defineProps(exerciseViewProps)
+const emit = defineEmits(exerciseViewEmits)
 const highlight = (from: number, to: number, color: string | null) => emit('highlight', from, to, color)
 
 const pairs = computed(() => props.doc.pairs ?? [])

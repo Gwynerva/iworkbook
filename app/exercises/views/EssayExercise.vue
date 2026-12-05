@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import type { ExerciseViewEmits, ExerciseViewProps } from '../view'
+import { exerciseViewEmits, exerciseViewProps } from '../view'
 import { countWords, ESSAY_KEY } from '#shared/exercise'
 
-const props = defineProps<ExerciseViewProps>()
-const emit = defineEmits<ExerciseViewEmits>()
+const props = defineProps(exerciseViewProps)
+const emit = defineEmits(exerciseViewEmits)
 
 const area = ref<HTMLTextAreaElement>()
 const text = ref(String(props.answers?.[ESSAY_KEY] ?? ''))

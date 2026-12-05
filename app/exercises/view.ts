@@ -1,29 +1,28 @@
 // Единый интерфейс компонентов показа упражнения: любой вид упражнения показывается компонентом
 // с этими свойствами и событиями answer(key, value), highlight(from, to, color).
+import type { ExtractPropTypes, PropType } from 'vue'
 import type { Doc, ExerciseKey, ExerciseType, Verdict } from '#shared/exercise'
 import type { HighlightRange } from '#shared/types'
 import { expectedText } from '~/utils/verdicts'
 
-export interface ExerciseViewProps {
-  type: ExerciseType
-  doc: Doc
-  answers?: Record<string, unknown>
-  verdicts?: Record<string, Verdict>
-  /** Правильные ответы для попапа проверки */
-  expected?: Record<string, unknown>
-  /** Можно ли отвечать */
-  interactive?: boolean
-  /** Предпросмотр в редакторе: показать правильные ответы */
-  showKey?: ExerciseKey
-  /** Пометки маркером: закрашенные отрезки размечаемого текста блока */
-  highlights?: HighlightRange[]
-  /** Включён маркер: цвет или 'erase' (ластик) */
-  highlighter?: string | null
-}
+export const exerciseViewProps = {
+  type: { type: String as PropType<ExerciseType>, required: true },
+  doc: { type: Object as PropType<Doc>, required: true },
+  answers: Object as PropType<Record<string, unknown>>,
+  verdicts: Object as PropType<Record<string, Verdict>>,
+  expected: Object as PropType<Record<string, unknown>>,
+  interactive: Boolean,
+  showKey: Object as PropType<ExerciseKey>,
+  highlights: Array as PropType<HighlightRange[]>,
+  highlighter: String as PropType<string | null>,
+} as const
 
-export interface ExerciseViewEmits {
-  answer: [key: string, value: unknown]
-  highlight: [from: number, to: number, color: string | null]
+type ExerciseViewProps = ExtractPropTypes<typeof exerciseViewProps>
+
+export const exerciseViewEmits = {
+  answer: (key: string, _value: unknown) => typeof key === 'string',
+  highlight: (from: number, to: number, color: string | null) =>
+    Number.isInteger(from) && Number.isInteger(to) && (color === null || typeof color === 'string'),
 }
 
 /** Значение поля: ответ, а в предпросмотре редактора — правильный ответ (из нескольких — первый) */

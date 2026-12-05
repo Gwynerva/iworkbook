@@ -1,10 +1,10 @@
 <script setup lang="ts">
 // Показ упражнения любого вида: компонент берётся из клиентского модуля упражнения (app/exercises)
-import type { ExerciseViewEmits, ExerciseViewProps } from '../exercises/view'
+import { exerciseViewEmits, exerciseViewProps } from '../exercises/view'
 import { exerciseUi } from '~/exercises/registry'
 
-const props = defineProps<ExerciseViewProps>()
-const emit = defineEmits<ExerciseViewEmits>()
+const props = defineProps(exerciseViewProps)
+const emit = defineEmits(exerciseViewEmits)
 </script>
 
 <template>

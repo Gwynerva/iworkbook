@@ -1,12 +1,12 @@
 <script setup lang="ts">
 // «Соответствие»: два столбца, ученик соединяет элемент слева с парой справа.
 // Нажать на элемент, затем на его пару в другом столбце; нажатие на уже соединённый элемент разрывает связь.
-import { shownValue, useExerciseTips, type ExerciseViewEmits, type ExerciseViewProps } from '../view'
+import { shownValue, useExerciseTips, exerciseViewEmits, exerciseViewProps } from '../view'
 import type { MatchSide } from '#shared/exercise'
 import { verdictClass } from '~/utils/verdicts'
 
-const props = defineProps<ExerciseViewProps>()
-const emit = defineEmits<ExerciseViewEmits>()
+const props = defineProps(exerciseViewProps)
+const emit = defineEmits(exerciseViewEmits)
 const highlight = (from: number, to: number, color: string | null) => emit('highlight', from, to, color)
 
 const left = computed(() => props.doc.match?.left ?? [])

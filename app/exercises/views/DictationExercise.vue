@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { useExerciseTips, type ExerciseViewEmits, type ExerciseViewProps } from '../view'
+import { useExerciseTips, exerciseViewEmits, exerciseViewProps } from '../view'
 import { verdictClass } from '~/utils/verdicts'
 
 // Диктант: ученик видит одну сторону пары и пишет другую. Enter — к следующему слову.
-const props = defineProps<ExerciseViewProps>()
-const emit = defineEmits<ExerciseViewEmits>()
+const props = defineProps(exerciseViewProps)
+const emit = defineEmits(exerciseViewEmits)
 const highlight = (from: number, to: number, color: string | null) => emit('highlight', from, to, color)
 
 const list = ref<HTMLElement>()

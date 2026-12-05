@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Упражнения в тексте: пропуски, скобки, знаки между словами, выделение слов. Что именно показать,
 // определяют токены разобранной разметки (Doc), поэтому компонент общий для всех таких упражнений.
-import { shownValue, useExerciseTips, type ExerciseViewEmits, type ExerciseViewProps } from '../view'
+import { shownValue, useExerciseTips, exerciseViewEmits, exerciseViewProps } from '../view'
 import { tokenStarts } from '#shared/annotations'
 import {
   JOIN_LABELS,
@@ -13,9 +13,9 @@ import {
 } from '#shared/exercise'
 import { verdictClass } from '~/utils/verdicts'
 
-const props = defineProps<ExerciseViewProps>()
+const props = defineProps(exerciseViewProps)
 
-const emit = defineEmits<ExerciseViewEmits>()
+const emit = defineEmits(exerciseViewEmits)
 
 // Пока включён маркер, поля не отвечают на щелчки: указатель занят выделением
 function canAnswer(_key: string) { return !!props.interactive && !props.highlighter }

@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { shownValue, useExerciseTips, type ExerciseViewEmits, type ExerciseViewProps } from '../view'
+import { shownValue, useExerciseTips, exerciseViewEmits, exerciseViewProps } from '../view'
 import { verdictClass } from '~/utils/verdicts'
 
-const props = defineProps<ExerciseViewProps>()
-const emit = defineEmits<ExerciseViewEmits>()
+const props = defineProps(exerciseViewProps)
+const emit = defineEmits(exerciseViewEmits)
 const highlight = (from: number, to: number, color: string | null) => emit('highlight', from, to, color)
 
 // Карточку можно перетащить мышью или выбрать щелчком, а потом щёлкнуть по столбцу — так удобнее на телефоне
