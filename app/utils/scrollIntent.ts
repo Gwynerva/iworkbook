@@ -9,6 +9,8 @@ export function listenForScrollIntent(surface: HTMLElement, cancel: () => void):
   function key(e: KeyboardEvent) {
     const target = e.target as HTMLElement | null
     if (e.defaultPrevented || !SCROLL_KEYS.has(e.key)) return
+    const panel = target?.closest?.('[data-panel]')
+    if (panel && !panel.contains(surface)) return
     if (target?.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="textbox"], [role="slider"]')) return
     if ((e.key === ' ' || e.key === 'Spacebar') && target?.closest?.('button, a, summary, [role="button"]')) return
     cancel()

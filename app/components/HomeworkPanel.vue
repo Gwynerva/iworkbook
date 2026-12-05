@@ -11,7 +11,7 @@ import type { HomeworkForm } from './HomeworkDialog.vue'
  * Учитель дополнительно видит свои заметки, кнопки правки и ручки для перетаскивания.
  */
 /** byId, homework (задания с доступными блоками) и today считает CopyView — та же основа, что у плашек «В ДЗ» в тетради */
-const props = defineProps<{ state: CopyState; teacher: boolean; highlighter: string | null; byId: Map<string, ViewBlock>; homework: HomeworkItem[]; today: string }>()
+const props = defineProps<{ focusClasses: (blockId: string, hwId?: string) => Record<string, boolean>; state: CopyState; teacher: boolean; highlighter: string | null; byId: Map<string, ViewBlock>; homework: HomeworkItem[]; today: string }>()
 const emit = defineEmits<{
   act: [body: Record<string, unknown>]
   answer: [blockId: string, key: string, value: unknown]
@@ -57,7 +57,26 @@ async function reveal(hwId: string, row = true) {
   if (row && !openRows.value.has(hwId)) openRows.value = new Set(openRows.value).add(hwId)
   await nextTick()
 }
-defineExpose({ reveal })
+const visibleRows = computed(() => [...current.value, ...(pastOpen.value ? past.value : [])]
+  .filter(dateOpen).flatMap(date => date.groups.flatMap(group => group.items.filter(expandable).map(item => item.id))))
+const canCompact = computed(() => visibleRows.value.length > 0)
+const allCompact = computed(() => !visibleRows.value.some(id => openRows.value.has(id)))
+function setCompact(compact: boolean) {
+  const next = new Set(openRows.value)
+  for (const id of visibleRows.value) {
+    if (compact) next.delete(id)
+    else next.add(id)
+  }
+  openRows.value = next
+}
+function markDone(item: HomeworkItem) {
+  if (!props.teacher && !item.done) openRows.value.delete(item.id)
+  emit('done', item.id, !item.done)
+}
+function hasErrors(item: HomeworkItem) {
+  return props.teacher && Object.values(props.state.states[item.blockId]?.verdicts ?? {}).includes('bad')
+}
+defineExpose({ reveal, canCompact, allCompact, setCompact })
 
 // ---------- строка задания ----------
 
@@ -83,9 +102,9 @@ function submitDialog(form: HomeworkForm) {
   const d = dialog.value
   dialog.value = null
   if (!d) return
-  if (d.kind === 'edit') emit('act', { type: 'hwEdit', hwId: d.h.id, due: form.due, group: form.group, ...(d.h.blockId ? { note: form.note } : { text: form.text }) })
+  if (d.kind === 'edit') emit('act', { type: 'hwEdit', hwId: d.h.id, due: form.due, group: form.group, ...(d.h.blockId ? { note: form.note } : { text: form.text, links: form.links }) })
   else if (d.kind === 'again') emit('act', { type: 'hwAdd', blockId: d.h.blockId, due: form.due, group: form.group, note: form.note })
-  else if (d.kind === 'text') emit('act', { type: 'hwText', text: form.text, due: form.due, group: form.group })
+  else if (d.kind === 'text') emit('act', { type: 'hwText', text: form.text, links: form.links, due: form.due, group: form.group })
   else emit('act', { type: 'hwMoveDate', from: d.due, to: form.due, undoneOnly: d.undoneOnly })
 }
 
@@ -143,17 +162,17 @@ const groupSortable = computed(() => ({
       {{ teacher ? 'Пока пусто. Нажмите «В ДЗ» у упражнения или теории в тетради и выберите дату занятия.' : 'Пока ничего не задано.' }}
     </p>
 
-    <div class="space-y-3">
+    <div class="learning-layout homework-dates">
       <template v-for="d in [...current, ...(pastOpen ? past : [])]" :key="d.key">
         <!-- прошедшие даты спрятаны под одной строкой -->
         <button v-if="d.kind === 'past' && d.key === past[0]?.key" class="state-layer flex w-full items-center gap-2 rounded-sm px-2 py-1 text-left text-title-small font-medium text-on-surface-variant" aria-expanded="true" @click="pastOpen = false">
-          <span class="inline-block transition-transform"><MaterialIcon name="expand" class="!size-5 align-middle" /></span>Прошедшие
+          <MaterialIcon name="expand" class="row-chevron" />Прошедшие
         </button>
 
-        <section class="overflow-hidden rounded-md border bg-surface-container-lowest" :class="[hidden(d) ? 'border-dashed border-outline' : 'border-outline-variant', { 'opacity-80': d.kind === 'past' }]">
+        <section :class="{ 'opacity-80': d.kind === 'past' }">
           <header class="flex min-h-14 flex-wrap items-center gap-x-2 gap-y-1 py-2 pr-2 pl-3">
             <button class="state-layer -ml-1 flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 rounded-sm px-1 py-1.5 text-left" :class="{ 'opacity-60': hidden(d) }" :aria-expanded="dateOpen(d)" @click="toggleDate(d)">
-              <span class="inline-block text-primary transition-transform" :class="{ '-rotate-90': !dateOpen(d) }"><MaterialIcon name="expand" class="!size-5 align-middle" /></span>
+              <MaterialIcon name="expand" class="row-chevron text-primary" :class="{ '-rotate-90': !dateOpen(d) }" />
               <span class="text-title-medium font-medium" :class="d.kind !== 'upcoming' ? 'text-on-surface-variant' : 'text-on-surface'">{{ sectionTitle(d) }}</span>
               <span v-if="d.due" class="text-body-small" :class="d.kind === 'upcoming' ? 'text-primary' : 'text-on-surface-variant'">{{ dateRelative(d.due, today) }}</span>
             </button>
@@ -166,48 +185,51 @@ const groupSortable = computed(() => ({
             </template>
           </header>
 
-          <div v-if="dateOpen(d)" class="space-y-1 border-t border-outline-variant px-2 py-2">
+          <div v-if="dateOpen(d)" class="homework-date-body">
             <HomeworkNote v-if="teacher && d.due" class="mb-1" :value="state.homeworkNotes?.[d.due] || ''" :maxlength="4000" @save="(text) => emit('act', { type: 'hwDateNote', due: d.due, text })" />
 
-            <div v-sortable="groupSortable" :data-due="d.due ?? ''" class="space-y-1">
+            <div v-sortable="groupSortable" :data-due="d.due ?? ''" class="homework-groups">
             <div v-for="g in d.groups" :key="g.title" data-hw-group-block :data-key="g.title">
               <!-- Подраздел без названия получает заголовок только у учителя и только рядом с другими: чтобы его можно было переставить -->
               <h3
                 v-if="g.title || (teacher && d.groups.length > 1)"
                 data-hw-group
-                class="relative flex items-center gap-1 px-1.5 pt-2 text-title-small font-medium text-primary"
+                class="relative flex items-center gap-1 px-1.5 text-title-small font-medium text-primary"
               >
                 <DragHandle v-if="teacher && d.groups.length > 1" data-group-grip class="!h-7 !w-5" :label="`Переместить подраздел «${g.title || 'Без подраздела'}»`"><MaterialIcon name="grip" class="!size-4" /></DragHandle>
                 <span :class="{ 'px-0.5': !teacher }">{{ g.title || 'Без подраздела' }}</span>
               </h3>
 
-              <div v-sortable="itemSortable" data-hw-list :data-due="d.due ?? ''" :data-group="g.title" class="min-h-3 space-y-1">
+              <div v-sortable="itemSortable" data-hw-list :data-due="d.due ?? ''" :data-group="g.title" class="min-h-3">
               <article
                 v-for="h in g.items" :key="h.id"
                 data-hw-row :data-key="h.id"
-                class="reading-block relative rounded-sm"
-                :class="{ 'bg-surface-container-low': openRows.has(h.id) }"
-                :data-view-block="h.blockId || undefined" :data-hw-id="h.id" :data-code="block(h)?.code"
+                class="learning-block reading-block relative"
+                :class="focusClasses(h.blockId || '', h.id)" :data-view-block="h.blockId || ''" :data-hw-id="h.id" :data-code="block(h)?.code"
               >
 
-                <div class="flex items-start gap-1.5 px-1.5 py-1.5">
+                <div class="flex items-center gap-1.5 px-1.5 py-1.5">
                   <DragHandle v-if="teacher" data-grip class="-my-1 -ml-1.5 !h-8" :label="`Переместить задание «${title(h)}»`" />
-                  <button
-                    role="checkbox" :aria-checked="h.done"
-                    class="mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-xs border-2"
-                    :class="h.done ? 'border-primary bg-primary text-on-primary' : 'border-on-surface-variant hover:border-on-surface'"
-                    :title="h.done ? 'Снять пометку «Сделано»' : 'Пометить «Сделано»'" :aria-label="`Сделано: ${title(h)}`"
-                    @click="emit('done', h.id, !h.done)"
-                  ><MaterialIcon v-if="h.done" name="check" class="!size-4" /></button>
+                  <label class="row-control cursor-pointer" :title="h.done ? 'Снять пометку «Сделано»' : 'Пометить «Сделано»'">
+                    <input type="checkbox" :checked="h.done" :aria-label="`Сделано: ${title(h)}`" @change="markDone(h)" />
+                  </label>
 
-                  <component :is="expandable(h) ? 'button' : 'div'" class="flex min-w-0 flex-1 items-start gap-1.5 rounded-sm text-left" :class="{ 'state-layer': expandable(h) }" :aria-expanded="expandable(h) ? openRows.has(h.id) : undefined" @click="expandable(h) && toggleRow(h.id)">
-                    <span v-if="expandable(h)" class="inline-block text-outline transition-transform" :class="{ '-rotate-90': !openRows.has(h.id) }"><MaterialIcon name="expand" class="!size-5 align-middle" /></span>
+                  <template v-if="!h.blockId">
+                    <button v-if="teacher" type="button" class="row-control" :aria-expanded="openRows.has(h.id)" :aria-label="'Действия: ' + title(h)" @click="toggleRow(h.id)">
+                      <MaterialIcon name="expand" class="row-chevron" :class="{ '-rotate-90': !openRows.has(h.id) }" />
+                    </button>
+                    <HomeworkText :text="h.text || ''" :links="h.links" class="min-w-0 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere]" :class="{ 'text-on-surface-variant': h.done }" />
+                  </template>
+                  <button v-else type="button" class="state-layer flex min-w-0 flex-1 items-start gap-1.5 rounded-sm text-left" :aria-expanded="openRows.has(h.id)" @click="toggleRow(h.id)">
+                    <MaterialIcon name="expand" class="row-chevron text-outline" :class="{ '-rotate-90': !openRows.has(h.id) }" />
                     <span class="min-w-0 flex-1" :class="{ 'text-on-surface-variant': h.done }">
-                      <span v-if="block(h)?.code" class="mr-1.5 whitespace-nowrap rounded-xs bg-secondary-container px-1.5 py-0.5 text-label-medium font-medium text-on-secondary-container">{{ block(h)!.code }}</span>
-                      <span class="text-body-large [overflow-wrap:anywhere]">{{ title(h) }}</span>
+                      <span :class="{ 'block-heading': block(h) }" :data-section-level="block(h)?.level">
+                        <BlockNumber v-if="block(h)" :type="blockOf(h).type" :code="blockOf(h).code" class="mr-2" :class="{ '!text-error': hasErrors(h) }" /><span v-if="hasErrors(h)" class="sr-only">Есть ошибки. </span>
+                        <span class="[overflow-wrap:anywhere]" :class="{ 'text-body-large': !block(h) }">{{ title(h) }}</span>
+                      </span>
                       <span v-if="h.note" class="block text-body-medium text-primary">↳ {{ h.note }}</span>
                     </span>
-                  </component>
+                  </button>
                 </div>
 
                 <div v-if="openRows.has(h.id) && expandable(h)" class="px-3 pb-3">
@@ -243,8 +265,8 @@ const groupSortable = computed(() => ({
         </section>
       </template>
 
-      <button v-if="past.length && !pastOpen" class="state-layer flex min-h-14 w-full flex-wrap items-center gap-2 rounded-md border border-outline-variant bg-surface-container-lowest px-3 py-2 text-left text-body-medium text-on-surface-variant" aria-expanded="false" @click="pastOpen = true">
-        <span class="inline-block -rotate-90 transition-transform"><MaterialIcon name="expand" class="!size-5 align-middle" /></span>
+      <button v-if="past.length && !pastOpen" class="state-layer flex min-h-14 w-full flex-wrap items-center gap-2 rounded-md px-3 py-2 text-left text-body-medium text-on-surface-variant" aria-expanded="false" @click="pastOpen = true">
+        <MaterialIcon name="expand" class="row-chevron -rotate-90" />
         <span class="text-title-medium font-medium">Прошедшие</span>
         <span class="text-body-small">{{ count(past.length, WORDS.date) }}</span>
         <span class="ml-auto text-label-medium tabular-nums">{{ pastLeft ? `не сделано: ${pastLeft}` : 'всё сделано' }}</span>
@@ -256,7 +278,7 @@ const groupSortable = computed(() => ({
         v-if="dialog.kind === 'edit'"
         heading="Изменить задание" :subject="title(dialog.h)"
         :fields="dialog.h.blockId ? ['due', 'group', 'note'] : ['text', 'due', 'group']"
-        :initial="{ due: dialog.h.due, group: dialog.h.group, note: dialog.h.note, text: dialog.h.text }"
+        :initial="{ due: dialog.h.due, group: dialog.h.group, note: dialog.h.note, text: dialog.h.text, links: dialog.h.links }"
         :items="items" :copy-id="state.copy.id" :group-default="dialog.h.section" :require-due="false"
         @submit="submitDialog" @close="dialog = null"
       />

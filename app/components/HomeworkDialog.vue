@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { dateRelative, dateShort, dateTitle, groupTitle, localDate } from '#shared/homework'
-import type { HomeworkItem } from '#shared/types'
+import type { HomeworkItem, HomeworkLink } from '#shared/types'
 
-export interface HomeworkForm { due: string | null; group: string; note: string; text: string }
+export interface HomeworkForm { due: string | null; group: string; note: string; text: string; links: HomeworkLink[] }
 type Field = 'text' | 'due' | 'group' | 'note'
 
 /** Окно учителя: к какому занятию задать, в какой подраздел положить и что написать ученику. */
@@ -39,6 +39,7 @@ const form = reactive<HomeworkForm>({
   group: props.initial?.group ?? '',
   note: props.initial?.note ?? '',
   text: props.initial?.text ?? '',
+  links: props.initial?.links ?? [],
 })
 const has = (f: Field) => props.fields.includes(f)
 /** Подразделы, которые уже есть в выбранной дате */
@@ -46,6 +47,7 @@ const groups = computed(() => [...new Set(props.items.filter((h) => h.due === fo
 const pastDue = computed(() => !!form.due && form.due < today)
 const error = computed(() => {
   if (has('text') && !form.text.trim()) return 'Напишите, что нужно сделать'
+  if (has('text') && form.text.trim().length > 500) return 'Сократите текст до 500 символов'
   if (has('due') && props.requireDue && !form.due) return 'Выберите дату занятия'
   if (has('due') && pastDue.value && form.due !== (props.initial?.due ?? null)) return 'Эта дата уже прошла'
   return ''
@@ -55,7 +57,7 @@ function submit() {
   tried.value = true
   if (error.value) return
   if (props.remember && form.due) try { localStorage.setItem(storageKey, form.due) } catch {}
-  emit('submit', { due: form.due || null, group: form.group.trim(), note: form.note.trim(), text: form.text.trim() })
+  emit('submit', { due: form.due || null, group: form.group.trim(), note: form.note.trim(), text: form.text, links: form.links })
 }
 
 const first = ref<HTMLElement>()
@@ -66,10 +68,7 @@ const uid = useId()
 <template>
   <UiDialog :title="heading" :subtitle="subject" @close="emit('close')">
     <form :id="`${uid}-form`" class="space-y-4" @submit.prevent="submit">
-      <label v-if="has('text')" class="block">
-        <span class="field-label">Что сделать</span>
-        <textarea :ref="(el) => { first = el as HTMLElement }" v-model="form.text" rows="2" maxlength="500" class="input-area" placeholder="Написать диктант до 100% и прислать скриншот" />
-      </label>
+      <HomeworkTextEditor v-if="has('text')" :text="form.text" :links="form.links" @change="(text,links) => { form.text = text; form.links = links }" />
 
       <fieldset v-if="has('due')" class="space-y-2">
         <legend class="field-label">К какому занятию</legend>

@@ -7,9 +7,18 @@ function block(id: string, top: number, bottom: number, left = 0): BlockRect {
   return { rect: { top, bottom, left, right: left + 400 }, position: { blockId: id, rev: 1, scope: 'main', progress: 0 } }
 }
 describe('видимая область', () => {
+  it('prefers the last interaction while even part of its block is visible', () => {
+    const edge = block('edge', 20, 102)
+    const center = block('center', 110, 550)
+    const focus = { target: edge.position, at: 123 }
+    expect(visiblePosition([edge, center], screen, focus).primary?.blockId).toBe('edge')
+    const clipped = { ...screen, top: 103 }
+    expect(visiblePosition([edge, center], clipped, focus)).toMatchObject({ primary: { blockId: 'center' }, focus })
+  })
+
   it('передаёт несколько блоков и выбирает блок под центром', () => {
     const result = visiblePosition([block('a', 50, 220), block('b', 230, 470), block('c', 480, 700)], screen)
-    expect(result.blocks.map((p) => p.blockId)).toEqual(['a', 'b', 'c'])
+    expect(result.blocks.map((p) => p.blockId)).toEqual(['b', 'a', 'c'])
     expect(result.primary?.blockId).toBe('b')
   })
   it('учитывает огромный блок, начало которого выше экрана', () => {

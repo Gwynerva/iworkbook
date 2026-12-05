@@ -1,23 +1,34 @@
-/**
- * Коротко обвести кольцом место, к которому только что перешли: оглавление, поиск, переход из ДЗ в тетрадь
- * и обратно, к месту учителя, перенос блока. После мгновенной прокрутки глазу нужна подсказка, что именно открылось.
- */
-export function flashElement(el: HTMLElement | null | undefined) {
+let clearHighlight: (() => void) | undefined
+
+/** Navigate within the target's own pane. Native scrolling clamps at either end. */
+export function jumpToElement(el: HTMLElement | null | undefined, align = true) {
   if (!el) return
-  el.classList.remove('toc-hit')
-  void el.offsetWidth // перезапуск анимации, если перешли к тому же месту ещё раз
-  el.classList.add('toc-hit')
-  el.addEventListener('animationend', () => el.classList.remove('toc-hit'), { once: true })
+  if (align) {
+    const surface = el.closest<HTMLElement>('[data-scroll-surface]')
+    const top = Math.max(0, surface?.getBoundingClientRect().top ?? 0)
+    const header = surface?.querySelector<HTMLElement>('[data-presence-occlusion]')
+    const visibleTop = Math.max(top, header?.getBoundingClientRect().bottom ?? top)
+    ;(surface ?? window).scrollBy({ top: el.getBoundingClientRect().top - visibleTop - 48, behavior: 'instant' })
+  }
+
+  clearHighlight?.()
+  const layer = document.createElement('span')
+  layer.className = 'jump-highlight'
+  layer.setAttribute('aria-hidden', 'true')
+  const positioned = getComputedStyle(el).position === 'static'
+  if (positioned) el.classList.add('jump-highlight-parent')
+  el.append(layer)
+  const timer = window.setTimeout(() => clearHighlight?.(), 5000)
+  clearHighlight = () => {
+    window.clearTimeout(timer)
+    layer.remove()
+    if (positioned) el.classList.remove('jump-highlight-parent')
+    clearHighlight = undefined
+  }
 }
 
-/** Блок по id: берётся первый видимый его элемент — в тетради или в ДЗ */
-export function flashBlock(root: HTMLElement | undefined, id: string) {
-  if (!root) return
+export function jumpToBlock(root: HTMLElement | undefined, id: string) {
   const escaped = CSS.escape(id)
-  flashElement([...root.querySelectorAll<HTMLElement>(`#block-${escaped}, [data-view-block="${escaped}"]`)].find((e) => e.getClientRects().length))
-}
-
-/** Строка задания ДЗ */
-export function flashHomework(root: HTMLElement | undefined, hwId: string) {
-  flashElement(root?.querySelector<HTMLElement>(`[data-hw-id="${CSS.escape(hwId)}"]`))
+  const candidates = root?.querySelectorAll<HTMLElement>(`#block-${escaped}, [data-view-block="${escaped}"]`)
+  jumpToElement(Array.from(candidates ?? []).find(el => el.getClientRects().length))
 }

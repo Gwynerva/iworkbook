@@ -1,3 +1,5 @@
+import { homeworkLinks } from '../../shared/homeworkLinks'
+import { vowel } from '#shared/exercises/stress'
 import { anchorsFrom, materialize, nextOwnNumber, normalizeCopyBlocks } from '#shared/blocks/copy'
 import { applyHighlight } from '#shared/annotations'
 import { canonical, sameContent } from '#shared/blocks/canonical'
@@ -251,6 +253,10 @@ function viewBlock(copy: Copy, access: CopyAccess, block: CopyBlock, role: Role)
   Object.assign(v, viewContent(block))
   if (parsed) {
     v.doc = parsed.doc
+    if (role === 'student' && block.type === 'marks') {
+      const used = new Set(Object.values(parsed.key))
+      v.doc = { ...parsed.doc, tools: parsed.doc.tools?.filter(tool => used.has(tool)) }
+    }
     v.sample = (block.content as ExerciseContent).sample
     v.instruction = (block.content as ExerciseContent).instruction
     if (role === 'teacher') v.key = parsed.key
@@ -300,7 +306,7 @@ export function buildState(copy: Copy, role: Role): CopyState {
   const visible = role === 'teacher' ? blocks : blocks.filter((b) => access.canSee(b.id))
   const codes = blockNumbers(blocks)
   const state: CopyState = {
-    role, copy: { id: copy.id, alias: copy.alias }, title: row.title, teacherName: teacherName(), siteIcon: siteIconUrl(), icon: iconUrl(row.icon_file_id),
+    role, copy: { id: copy.id, alias: copy.alias, color: copy.settings.color }, title: row.title, teacherName: teacherName(), siteIcon: siteIconUrl(), icon: iconUrl(row.icon_file_id),
     blocks: visible.map((b) => ({ ...viewBlock(copy, access, b, role), code: codes.get(b.id) })),
     states: Object.fromEntries(visible.map((b) => [b.id, blockState(copy, b, parsed.get(b.id), role)])),
     homework: (role === 'teacher' ? copy.settings.homework : studentHomework(copy)).map((h) => {
@@ -324,7 +330,7 @@ export function buildState(copy: Copy, role: Role): CopyState {
 
 // ---------- домашнее задание ----------
 
-export interface HomeworkFields { due?: string | null; group?: string | null; note?: string | null; text?: string | null }
+export interface HomeworkFields { links?: unknown; due?: string | null; group?: string | null; note?: string | null; text?: string | null }
 
 const bad = (text: string) => httpError(400, text)
 function cleanDue(value: unknown) {
@@ -348,6 +354,14 @@ function applyFields(item: HomeworkItem, f: HomeworkFields) {
   if ('text' in f && !item.blockId) {
     const text = cleanLine(f.text, 500)
     if (!text) throw bad('Напишите, что нужно сделать')
+    const original = f.text as string
+    const links = homeworkLinks(f.links, original)
+    if (!links || (links.length && original.trim().length > 500)) throw bad('Некорректные ссылки текстового задания')
+    const start = original.length - original.trimStart().length
+    const trimmed = links.map(link => ({ ...link, from: Math.max(0, link.from - start), to: Math.min(text.length, link.to - start) }))
+      .filter(link => link.from < link.to)
+    if (trimmed.length) item.links = trimmed
+    else delete item.links
     item.text = text
   }
 }
@@ -592,6 +606,10 @@ export function validateAnswer(copy: Copy, role: Role, blockId: string, key: str
   if (isLocked(copy, blockId)) return 'Упражнение засчитано. Чтобы изменить ответы, учитель снимает «Готово»'
   if (!p.doc.keys.includes(key)) return 'Неизвестный элемент'
   if (value !== null && !isValidAnswer(block.type, value)) return 'Неверный ответ'
+  if (block.type === 'stress' && typeof value === 'number') {
+    const word = p.doc.tokens.find(t => t.k === 'word' && t.key === key)
+    if (word?.k !== 'word' || !vowel(word.text[value] ?? '')) return 'Выберите гласную в слове'
+  }
   return undefined
 }
 

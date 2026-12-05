@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { blockDefinition, blockTitle } from '#shared/blocks/registry'
+import { studentStyle } from '#shared/students'
+import { samePosition } from '#shared/viewport'
+import type { ViewportPosition } from '#shared/types'
 import BlockActions from './BlockActions.vue'
 import { sectionSummaries } from '#shared/progress'
 import { isExercise } from '#shared/exercise'
@@ -21,10 +24,11 @@ import {
  * пересоздаёт компонент (StudyPanel — :key, страница ученика — новый маршрут) */
 const props = withDefaults(defineProps<{ copyId?: string; code?: string; embedded?: boolean; highlighterTool?: string | null; scale?: number; viewVisible?: boolean }>(), { viewVisible: true })
 
-const { state, status: roomStatus, fatal, lastError, participants, send, answer, highlight: markWords, reset, samplePulse } = useRoom({
+const { state, status: roomStatus, fatal, lastError, participants, send, answer, highlight: markWords, reset, samplePulse, requestPulse } = useRoom({
   copy: props.copyId,
   code: props.code,
 })
+if (!props.embedded) useWorkbookFavicon(() => state.value?.icon)
 const emit = defineEmits<{ close: []; navigate: [] }>()
 const root = ref<HTMLElement>()
 const tabsId=useId()
@@ -50,23 +54,21 @@ async function openFound(id: string) {
   await openBlock(id)
 }
 const overview = ref(false)
-async function openSection(id: string) { emit('navigate');overview.value=false;tab.value='workbook';await nextTick();await go(id);flashBlock(root.value,id) }
+async function openSection(id: string) { emit('navigate');overview.value=false;tab.value='workbook';await nextTick();await go(id) }
 async function openBlock(id:string){
  overview.value=false
  const block=byId.value.get(id),hw=homework.value.find(h=>h.blockId===id)
  if(block?.hidden&&hw){await openHomework(hw.id);return}
  tab.value='workbook';await nextTick();await openFoundBlock(id)
 }
-const hwPanel=ref<{reveal:(hwId:string,row?:boolean)=>Promise<void>}>()
+const hwPanel=ref<InstanceType<typeof import('./HomeworkPanel.vue').default>>()
 /** Открыть вкладку ДЗ на задании: раскрыть его дату и строку и прокрутить к нему */
 async function openHomework(hwId?:string){
  overview.value=false;tab.value='homework'
  const h=homework.value.find(h=>h.id===hwId)
  if(!h)return
  await nextTick();await hwPanel.value?.reveal(h.id)
- if(h.blockId)await viewport.jump({blockId:h.blockId,scope:'homework',hwId:h.id,progress:0})
- else root.value?.querySelector(`[data-hw-id="${CSS.escape(h.id)}"]`)?.scrollIntoView({block:'center',behavior:'instant'})
- flashHomework(root.value,h.id)
+ jumpToElement(root.value?.querySelector<HTMLElement>(`[data-hw-id="${CSS.escape(h.id)}"]`))
 }
 /** Текстовые пункты ДЗ не привязаны к блоку; остальные показываются, пока блок доступен */
 const homework = computed(() => (state.value?.homework ?? []).filter((h) => !h.blockId || byId.value.has(h.blockId)))
@@ -132,15 +134,24 @@ const exerciseRows = computed(() => {
 // Visible content is transient presence; no pointer coordinates are transmitted.
 const viewport = useViewportPresence(root, () => !overview.value && props.viewVisible !== false)
 
+function recordInteraction(event: Event) {
+  if (viewport.record(event)) requestPulse()
+}
+const studentPresence = computed(() => participants.value.find(p => p.role === 'student' && p.id === state.value?.copy.id))
+function focusClasses(blockId: string, hwId?: string) {
+  const local = viewport.focus.value?.target
+  const teacherFocus = teacher.value ? local : teacherPresence.value?.viewport?.focus?.target
+  const studentFocus = teacher.value ? studentPresence.value?.viewport?.focus?.target : local
+  const matches = (p?: VisibleBlock) => !!p && p.blockId === blockId && p.hwId === hwId
+  return { 'teacher-focus': matches(teacherFocus), 'student-focus': matches(studentFocus) }
+}
 const teacherPresence = computed(() => participants.value.find((p) => p.role === 'teacher'))
 async function jumpToTeacher(p: Participant) {
   if (p.role !== 'teacher' || !p.viewport?.primary) return
-  const target = p.viewport.primary
-  if (!byId.value.has(target.blockId)) return
   overview.value = false
   await nextTick()
   // Наблюдение (StudyPanel) тоже вызывает jumpTo, но непрерывно — кольцо только у разового перехода по кнопке
-  if (await jumpTo(target)) target.scope === 'homework' && target.hwId ? flashHomework(root.value, target.hwId) : flashBlock(root.value, target.blockId)
+  await jumpSnapshot(p.viewport, undefined, true)
 }
 samplePulse(() => ({ viewport: viewport.collect() }))
 
@@ -186,6 +197,7 @@ const { sections, sectionOf, isCollapsed, folded, toggle, setAll, go, active, co
   note: (s): string => sectionNotes.value.get(s.id) ?? '',
   muted: (id) => mainById.value.get(id)?.hidden,
 })
+const visibleMainBlocks = computed(() => mainBlocks.value.filter((block) => !folded(block.id)))
 
 /** Сколько упражнений раздела готово, например «2/5» */
 const sectionNotes: ComputedRef<Map<string, string>> = computed(() => new Map(sections.value.map((s): [string, string] => {
@@ -196,20 +208,47 @@ const sectionNotes: ComputedRef<Map<string, string>> = computed(() => new Map(se
 /** «Готово» учителя засчитывает упражнение; пометка «Сделано» в ДЗ живёт отдельно */
 function setDone(blockId: string, done: boolean) { send({ t: 'done', blockId, done }) }
 
-async function jumpTo(target:VisibleBlock,current:()=>boolean=()=>true){
+async function jumpSnapshot(snapshot: ViewportPosition, current = () => true, highlight = false) {
+  const primary = snapshot.primary
+  const candidates = primary ? [primary, ...snapshot.blocks.filter(b => !samePosition(b, primary))] : snapshot.blocks
+  for (const candidate of candidates) {
+    if (!current()) break
+    if (await jumpTo(candidate, current, highlight)) return true
+  }
+  return false
+}
+async function jumpTo(target:VisibleBlock,current:()=>boolean=()=>true, highlight=false){
  if(!current())return false
+ if (target.scope === 'homework' ? !homework.value.some(h => h.id === target.hwId) : !mainById.value.has(target.blockId)) return false
  overview.value=false;tab.value=target.scope==='homework'?'homework':'workbook';await nextTick()
  // В ДЗ задание может быть в свёрнутой дате; строку раскрываем, только если нужно место внутри неё
- if(target.scope==='homework'){if(target.hwId)await hwPanel.value?.reveal(target.hwId,!!target.offset);return viewport.jump(target,undefined,current)}
- return viewport.jump(target,revealBlock,current)
+ if(target.scope==='homework'){if(target.hwId)await hwPanel.value?.reveal(target.hwId,!!target.offset || target.progress > 0);return viewport.jump(target,undefined,current,highlight)}
+ const revealTarget = mainById.value.get(target.blockId)?.type === 'section' ? (id:string) => revealBlock(id, false) : revealBlock
+ return viewport.jump(target,revealTarget,current,highlight)
 }
 const homeworkPending=computed(()=>countPending(homework.value,today.value))
-defineExpose({ overview, tabsId,tab,homeworkPending,openHomework, openBlock, sections, setAll, compactAll: compact.all, setCompact: compact.setAll, go:openSection, ready: computed(() => !!state.value), progress, jumpTo })
+const studentPageTitle = computed(() => {
+  if (fatal.value) return 'Тетрадь недоступна'
+  const alias = state.value?.copy.alias
+  if (overview.value) return pageTitle('Статистика', alias)
+  if (tab.value === 'homework') return pageTitle('ДЗ', alias)
+  return pageTitle('Тетрадь', alias, state.value?.teacherName)
+})
+const compactAll = computed(() => tab.value === 'homework' ? hwPanel.value?.allCompact ?? true : compact.all.value)
+const compactDisabled = computed(() => tab.value === 'homework' && !hwPanel.value?.canCompact)
+function setCompact(value: boolean) {
+  if (tab.value === 'homework') hwPanel.value?.setCompact(value)
+  else compact.setAll(value)
+}
+defineExpose({ studentPageTitle, overview, tabsId,tab,homeworkPending,openHomework, openBlock, sections, setAll, compactAll, compactDisabled, setCompact, go:openSection, ready: computed(() => !!state.value), progress, jumpTo, jumpSnapshot })
 </script>
 
 <template>
   <div
-    ref="root"
+    ref="root" class="student-identity"
+    :style="state && studentStyle(state.copy.color, state.copy.id)"
+    @click.capture="recordInteraction" @pointerup.capture="highlighter && recordInteraction($event)"
+    @keydown.capture="recordInteraction" @input.capture="recordInteraction"
     :class="[embedded ? '' : 'min-h-dvh', { 'student-guard': state && !teacher }]"
     :spellcheck="teacher ? 'true' : 'false'"
     lang="ru"
@@ -229,17 +268,19 @@ defineExpose({ overview, tabsId,tab,homeworkPending,openHomework, openBlock, sec
 
       <!-- шапка -->
       <WorkspaceHeader v-if="!embedded" :back="teacher" class="sticky top-0 z-sticky" data-presence-occlusion>
-        <template #title><BrandTitle :teacher-name="state.teacherName" :icon="state.icon" :title="state.title" /></template>
+        <template #title><BrandTitle :teacher-name="state.teacherName" :icon="state.icon" :title="teacher ? state.title : state.copy.alias" /></template>
         <template v-if="!teacher" #participants><span class="hidden shrink-0 text-label-large font-bold sm:inline" :class="teacherPresence?.active ? 'text-success' : 'text-on-surface-variant'" role="status">{{ teacherPresence?.active ? 'Учитель в тетради' : 'Учитель не в сети' }}</span></template>
 
         <template #settings>
             <button class="icon-btn" :aria-pressed="overview" :class="{ 'bg-secondary-container !text-on-secondary-container [--ring-track:var(--md-surface)]': overview }" :title="`${overview ? 'Вернуться к заданиям' : 'Статистика'}: выполнено ${progress}%`" :aria-label="`${overview ? 'Вернуться к заданиям' : 'Статистика'}: выполнено ${progress}%`" @click="overview = !overview"><UiProgressRing :value="progress" :size="36" :stroke="2.5"><MaterialIcon name="stats" class="!size-4.5" /></UiProgressRing></button>
           <DisplaySettings v-model:scale="viewScale" />
         </template>
-        <template #modes><WorkbookTabs :id-prefix="tabsId" v-model="tab" :pending="homeworkPending" @update:model-value="overview=false" /></template>
+        <template #modes>
+          <CompactToggle class="tool-button" :all="compactAll" :disabled="compactDisabled" @click="setCompact(!compactAll)" />
+          <WorkbookTabs :id-prefix="tabsId" v-model="tab" :pending="homeworkPending" @update:model-value="overview=false" />
+        </template>
         <template #tools>
           <button class="tool-button" :disabled="!teacherPresence?.viewport?.primary" :title="teacherPresence?.last ? 'Последнее место учителя' : 'К месту учителя'" aria-label="К месту учителя" @click="teacherPresence && jumpToTeacher(teacherPresence)"><MaterialIcon name="school" /><span class="hidden sm:inline">{{teacherPresence?.last ? 'Последнее место':'К учителю'}}</span></button>
-          <CompactToggle class="tool-button" :all="compact.all.value" @click="compact.setAll(!compact.all.value)" />
           <div class="hidden sm:block"><MarkerTools v-model="highlighter" /></div>
           <UiPopover label="Маркеры" content-class="!px-3 !py-2">
             <template #trigger><button class="tool-button sm:hidden" :class="{on:!!highlighter}" title="Маркеры" aria-label="Маркеры"><MaterialIcon name="palette" /></button></template>
@@ -282,21 +323,21 @@ defineExpose({ overview, tabsId,tab,homeworkPending,openHomework, openBlock, sec
       <p v-if="lastError" class="mb-4 rounded-md bg-error-container px-4 py-3 text-body-medium text-on-error-container" role="alert">{{ lastError }}</p>
 
       <!-- блоки -->
-      <div v-show="tab==='workbook'" role="tabpanel" :id="`${tabsId}-workbook`" :aria-labelledby="`${tabsId}-workbook-tab`" class="space-y-5">
-        <template v-for="b in mainBlocks" :key="b.id">
+      <div v-show="tab==='workbook'" role="tabpanel" :id="`${tabsId}-workbook`" :aria-labelledby="`${tabsId}-workbook-tab`" class="learning-layout workbook-blocks">
+        <template v-for="b in visibleMainBlocks" :key="b.id">
           <!-- заголовок раздела: щелчок сворачивает и разворачивает раздел -->
           <div
             v-if="b.type === 'section'"
             :id="`block-${b.id}`"
-            :data-section-head="b.id"
+            :data-section-head="b.id" :data-view-block="b.id"
             :data-code="b.code"
-            class="relative flex scroll-mt-16 flex-wrap items-center gap-2 border-b border-outline-variant pt-4 pb-2"
+            class="relative flex scroll-mt-16 flex-wrap items-center gap-2 rounded-md"
             :style="{ marginLeft: `${((b.level || 1) - 1) * 1.25}rem` }"
-            :class="{ 'opacity-60': b.hidden }"
+            :class="[focusClasses(b.id), { 'opacity-60': b.hidden }]"
           >
-            <button class="state-layer -ml-2 flex min-w-0 flex-1 items-center gap-2 rounded-sm px-2 py-1 text-left text-title-large text-on-surface" @click="toggle(b.id)">
-              <span class="inline-block text-primary transition-transform" :class="{ '-rotate-90': isCollapsed(b.id) }"><MaterialIcon name="expand" class="!size-5 align-middle" /></span>
-              <span><span v-if="b.code" class="mr-2 text-primary tabular-nums">{{ b.code }}</span>{{ b.title || 'Раздел' }}</span>
+            <button class="state-layer -ml-2 flex min-w-0 flex-1 items-center gap-2 rounded-sm px-2 py-1 text-left text-title-large text-on-surface" :aria-expanded="!isCollapsed(b.id)" @click="toggle(b.id)">
+              <MaterialIcon name="expand" class="row-chevron text-primary" :class="{ '-rotate-90': isCollapsed(b.id) }" />
+              <span class="block-heading" :data-section-level="b.level || 1"><BlockNumber :code="b.code" :type="b.type" class="mr-2" />{{ b.title || 'Раздел' }}</span>
             </button>
             <span v-if="sectionNotes.get(b.id)" class="text-label-large text-on-surface-variant" title="Готово упражнений">{{ sectionNotes.get(b.id) }}</span>
             <span v-if="b.hidden && teacher" class="tag bg-surface-container-highest text-on-surface-variant">скрыт от ученика</span>
@@ -304,17 +345,17 @@ defineExpose({ overview, tabsId,tab,homeworkPending,openHomework, openBlock, sec
           </div>
 
           <article
-            v-else-if="!folded(b.id)"
+            v-else
             :id="`block-${b.id}`"
-            class="card reading-block relative scroll-mt-14"
-            :class="{ 'opacity-60': b.hidden, 'compact-block': compact.isCompact(b.id) }"
+            class="learning-block reading-block relative scroll-mt-14"
+            :class="[focusClasses(b.id), { 'opacity-60': b.hidden, 'compact-block': compact.isCompact(b.id) }]"
             :data-view-block="b.id" :data-code="b.code"
           >
             <div class="flex flex-wrap items-center justify-between gap-2" :class="{ 'mb-3': !compact.isCompact(b.id) }">
-              <h2 class="min-w-0 flex-1 text-title-medium font-medium text-on-surface">
+              <h2 class="block-heading min-w-0 flex-1 text-on-surface">
                 <button class="state-layer -ml-2 flex max-w-full items-center gap-1 rounded-sm py-0.5 pr-2 pl-0.5 text-left" :aria-expanded="!compact.isCompact(b.id)" :title="compact.isCompact(b.id) ? 'Развернуть блок' : 'Свернуть блок'" @click="compact.toggle(b.id)">
-                  <span class="inline-block shrink-0 text-outline transition-transform" :class="{ '-rotate-90': compact.isCompact(b.id) }"><MaterialIcon name="expand" class="!size-5 align-middle" /></span>
-                  <span class="min-w-0 [overflow-wrap:anywhere]"><span v-if="b.code" class="mr-2 text-primary">{{ b.code }}</span>{{ blockTitle(b) }}</span>
+                  <MaterialIcon name="expand" class="row-chevron text-outline" :class="{ '-rotate-90': compact.isCompact(b.id) }" />
+                  <span class="min-w-0 [overflow-wrap:anywhere]"><BlockNumber :code="b.code" :type="b.type" class="mr-2" />{{ blockTitle(b) }}</span>
                 </button>
               </h2>
               <span class="flex flex-wrap items-center justify-end gap-1.5">
@@ -355,7 +396,7 @@ defineExpose({ overview, tabsId,tab,homeworkPending,openHomework, openBlock, sec
       <!-- домашнее задание -->
       <section v-show="tab==='homework'" role="tabpanel" :id="`${tabsId}-homework`" :aria-labelledby="`${tabsId}-homework-tab`">
         <HomeworkPanel
-          ref="hwPanel" :state="state" :teacher="teacher" :highlighter="highlighter" :by-id="byId" :homework="homework" :today="today"
+          ref="hwPanel" :focus-classes="focusClasses" :state="state" :teacher="teacher" :highlighter="highlighter" :by-id="byId" :homework="homework" :today="today"
           @act="act" @answer="answer" @highlight="highlight" @reset="restart" @open-block="openBlock"
           @done="(hwId, done) => send({ t: 'hwDone', hwId, done })"
         />

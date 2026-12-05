@@ -20,6 +20,7 @@ export interface RoomClient {
   reset:(blockId:string)=>void
   /** Забыть неотправленные и неподтверждённые ответы блока */
   dropPending:(copyId:string|undefined,blockId:string)=>void
+  requestPulse:()=>void
   samplePulse:(sample:()=>Sample)=>void
   registerSample:(id:string,sample:()=>Sample)=>void
   subscribe:(ids:string[])=>void
@@ -66,6 +67,9 @@ export function useRoom(params:{copy?:string;code?:string;workbook?:string}):Roo
   const outbox:(ClientMessage & {copyId?:string})[]=[]
   function send(msg:ClientMessage & {copyId?:string}) {
     if(parent){parent.send({...msg,copyId:params.copy});return}
+    // Completion locks the fields on the server. Send the final keystroke first,
+    // including when both messages are waiting in the offline outbox.
+    if ((msg.t === 'done' || msg.t === 'hwDone') && msg.done) flushAnswers()
     if(ws?.readyState===WebSocket.OPEN)ws.send(JSON.stringify(msg))
     else if(msg.t!=='pulse'&&msg.t!=='subscribe'){
       const last=outbox.at(-1)
@@ -104,7 +108,7 @@ export function useRoom(params:{copy?:string;code?:string;workbook?:string}):Roo
     for(const [id,p] of pending) {
       if(p.blockId!==blockId||(p.copyId&&p.copyId!==copyId))continue
       if(!p.timer&&(same(s.answers[p.key],p.value)||Date.now()-(p.sentAt??0)>ECHO_WAIT)){pending.delete(id);continue}
-      if(s.done){pending.delete(id);continue}
+      if(s.done){clearTimeout(p.timer);pending.delete(id);continue}
       if(p.value===null||p.value===undefined)delete s.answers[p.key];else s.answers[p.key]=p.value
     }
     marks=marks.filter(m=>{
@@ -150,6 +154,10 @@ export function useRoom(params:{copy?:string;code?:string;workbook?:string}):Roo
       // Сессия учителя закончилась (выход в другой вкладке, смена пароля): переподключение не поможет
       if(e.code===4001){fatal.value='Сессия завершена, войдите снова.';navigateTo('/login');return}timer=setTimeout(connect,Math.min(10000,500*2**retry++))}
   }
+  let queuedPulse: ReturnType<typeof setTimeout> | undefined
+  function requestPulse() {
+    queuedPulse ??= setTimeout(() => { queuedPulse = undefined; pulse() }, 80)
+  }
   function pulse(){
     if(ws?.readyState!==WebSocket.OPEN)return
     const active=document.visibilityState==='visible'&&document.hasFocus()
@@ -161,7 +169,7 @@ export function useRoom(params:{copy?:string;code?:string;workbook?:string}):Roo
   // Уходя со страницы, не теряем ещё не отправленный ввод
   function hidden(){if(document.visibilityState==='hidden')flushAnswers()}
   onMounted(()=>{connect();heartbeat=setInterval(pulse,2000);document.addEventListener('pointerdown',interaction,{passive:true});document.addEventListener('keydown',interaction);document.addEventListener('wheel',interaction,{passive:true});document.addEventListener('visibilitychange',hidden)})
-  onBeforeUnmount(()=>{flushAnswers();stopped=true;clearTimeout(timer);clearTimeout(lostTimer);clearTimeout(errorTimer);clearInterval(heartbeat);document.removeEventListener('pointerdown',interaction);document.removeEventListener('keydown',interaction);document.removeEventListener('wheel',interaction);document.removeEventListener('visibilitychange',hidden);ws?.close()})
-  const room:RoomClient={summaries,state,copyStates,revision,participants,connected,status,participantsKnown,fatal,lastError,send,answer,queueAnswer,highlight,queueHighlight,reset,dropPending,samplePulse:fn=>{sample=fn},registerSample:(id,fn)=>{samples.set(id,fn);onBeforeUnmount(()=>samples.delete(id))},subscribe:ids=>{subscriptions=ids.slice(0,6);for(const id of Object.keys(copyStates.value))if(!subscriptions.includes(id))delete copyStates.value[id];send({t:'subscribe',copies:subscriptions})}}
+  onBeforeUnmount(()=>{flushAnswers();stopped=true;clearTimeout(timer);clearTimeout(lostTimer);clearTimeout(errorTimer);clearInterval(heartbeat);clearTimeout(queuedPulse);document.removeEventListener('pointerdown',interaction);document.removeEventListener('keydown',interaction);document.removeEventListener('wheel',interaction);document.removeEventListener('visibilitychange',hidden);ws?.close()})
+  const room:RoomClient={requestPulse,summaries,state,copyStates,revision,participants,connected,status,participantsKnown,fatal,lastError,send,answer,queueAnswer,highlight,queueHighlight,reset,dropPending,samplePulse:fn=>{sample=fn},registerSample:(id,fn)=>{samples.set(id,fn);onBeforeUnmount(()=>samples.delete(id))},subscribe:ids=>{subscriptions=ids.slice(0,6);for(const id of Object.keys(copyStates.value))if(!subscriptions.includes(id))delete copyStates.value[id];send({t:'subscribe',copies:subscriptions})}}
   return room
 }

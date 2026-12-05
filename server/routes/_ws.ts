@@ -1,4 +1,5 @@
 import { isExercise as isExerciseType } from '#shared/exercise'
+import { safeWritingHtml } from '../utils/safeHtml'
 import { markableLength } from '../utils/blockServer'
 import type { ViewportPosition } from '#shared/types'
 import { HIGHLIGHT_COLORS, type ClientMessage } from '#shared/types'
@@ -85,9 +86,9 @@ export default defineWebSocketHandler({
           const copy = findCopy(panel.copyId)
           if (!copy || copy.workbook_id !== workbookId) continue
           const viewport = normalizeViewport(copy, panel.viewport)
-          if (!viewport.primary) continue
+          if (!viewport.primary && !viewport.focus) continue
           positions[panel.copyId] = viewport
-          rememberTeacherPosition(panel.copyId, viewport)
+          if (msg.active) rememberTeacherPosition(panel.copyId, viewport)
         }
         state.panelPositions = positions
         broadcastParticipants(workbookId)
@@ -116,7 +117,10 @@ export default defineWebSocketHandler({
         return
       }
       // Поля общие: ученик и учитель видят правки друг друга сразу
-      saveAnswer(copy.id, msg.blockId, msg.key, msg.value, role)
+      const type = copyBlocks(copy).byId.get(msg.blockId)?.type
+      const value = (type === 'editing' || type === 'fillTable') && typeof msg.value === 'string'
+        ? safeWritingHtml(msg.value) : msg.value
+      saveAnswer(copy.id, msg.blockId, msg.key, value, role)
       broadcastState(copy.id)
     } else if (msg.t === 'highlight') {
       const { byId, parsed } = copyBlocks(copy)

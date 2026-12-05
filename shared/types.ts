@@ -12,6 +12,8 @@ export const FEEDBACK_LABELS: Record<FeedbackMode, string> = {
 export type { Block, BlockType, CopyBlock, ExerciseContent, LinkContent, OwnBlock, OwnMeta, SectionContent, TheoryContent } from './blocks/types'
 export { BLOCK_LABELS } from './blocks/registry'
 
+export interface HomeworkLink { from: number; to: number; href: string }
+
 export interface HomeworkItem {
   /** Только в ответе учителю: результат текущих ответов упражнения. */
   score?: Score
@@ -22,6 +24,7 @@ export interface HomeworkItem {
   blockId: string
   /** Текстовый пункт: что сделать («прислать скриншот») */
   text?: string
+  links?: HomeworkLink[]
   /** Дата занятия «ГГГГ-ММ-ДД», к которому задано; null — без даты */
   due: string | null
   /** Своё название подраздела внутри даты; нет — раздел тетради */
@@ -110,6 +113,7 @@ export interface CopyState {
   copy: {
     id: string
     alias: string
+    color?: string
     workbookId?: string
     linkCode?: string
   }
@@ -131,11 +135,12 @@ export interface VisibleBlock {
   scope: 'main' | 'homework'
   hwId?: string
   code?: string
-  offset?: { kind: 'token' | 'text'; value: number }
+  offset?: { kind: 'token' | 'text' | 'field'; value: number }
   progress: number
 }
 
 export interface ViewportPosition {
+  focus?: { target: VisibleBlock; at: number }
   blocks: VisibleBlock[]
   primary?: VisibleBlock
 }

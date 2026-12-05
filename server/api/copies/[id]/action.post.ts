@@ -6,8 +6,8 @@ type Action =
   | { type: 'feedback'; blockId: string; mode: FeedbackMode }
   | { type: 'comment'; blockId: string; text: string }
   | { type: 'hwAdd'; blockId: string; due?: string | null; group?: string; note?: string }
-  | { type: 'hwText'; text: string; due?: string | null; group?: string }
-  | { type: 'hwEdit'; hwId: string; due?: string | null; group?: string; note?: string; text?: string }
+  | { type: 'hwText'; text: string; links?: unknown; due?: string | null; group?: string }
+  | { type: 'hwEdit'; hwId: string; links?: unknown; due?: string | null; group?: string; note?: string; text?: string }
   | { type: 'hwMove'; hwId: string; targetId?: string | null; place?: 'before' | 'after'; due?: string | null; group?: string }
   | { type: 'hwMoveDate'; from: string | null; to: string; undoneOnly?: boolean }
   | { type: 'hwDateNote'; due: string; text: string }
@@ -50,11 +50,12 @@ export default defineEventHandler(async (event) => {
       break
     case 'hwText':
       if (!a.due) throw httpError(400, 'Выберите дату занятия')
-      addHomeworkText(copy, { text: a.text, due: a.due, group: a.group })
+      addHomeworkText(copy, { text: a.text, links: a.links, due: a.due, group: a.group })
       break
     case 'hwEdit': {
       const fields: HomeworkFields = {}
       for (const key of ['due', 'group', 'note', 'text'] as const) if (key in a) fields[key] = a[key]
+      if ('links' in a) fields.links = a.links
       editHomework(hw!, fields)
       break
     }

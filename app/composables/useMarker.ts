@@ -109,7 +109,7 @@ export function useMarker(
   }
 
   function down(e: PointerEvent) {
-    if (!tool() || (e.target as Element).closest('a')) return
+    if (!tool()) return
     const h = hit(e.clientX, e.clientY)
     if (!h) return
     e.preventDefault()
@@ -134,7 +134,10 @@ export function useMarker(
   }
   /** Пока включён маркер, щелчки не должны доходить до полей и ссылок */
   function click(e: MouseEvent) {
-    if (tool()) e.stopPropagation()
+    if (tool()) {
+      e.preventDefault()
+      e.stopPropagation()
+    }
   }
   onBeforeUnmount(clear)
 

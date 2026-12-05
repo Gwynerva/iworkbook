@@ -22,6 +22,84 @@ function message(h:any,p:any,m:object){h.message(p,{text:()=>JSON.stringify(m)})
 beforeEach(()=>{db=serverDb()})
 afterEach(()=>{db.close();vi.unstubAllGlobals()})
 
+it('сохраняет очищенный текст, сбрасывает к исходнику и защищает ячейки учителя', async () => {
+  const {id,copy}=setup([
+    {id:'edit',type:'editing',title:'',content:{text:'<p>Исходник</p>'}},
+    {id:'grid',type:'fillTable',title:'',content:{text:'',rows:[[{id:'c-fixed',text:'Значение'},{id:'c-answer',text:'  '}]]}},
+  ])
+  const h=await handler(), student=peer(id,'student',copy.id)
+  h.open!(student)
+  try {
+    const answer=(blockId:string,key:string,value:string)=>message(h,student,{t:'answer',blockId,key,value})
+    answer('edit','a','<p></p>')
+    let state=copies.buildState(copy,'student')
+    expect(state.states.edit?.answers.a).toBe('<p></p>')
+    expect(state.blocks[0]?.doc?.initialHtml).toBe('<p>Исходник</p>')
+    message(h,student,{t:'reset',blockId:'edit'})
+    expect(copies.buildState(copy,'student').states.edit?.answers).toEqual({})
+    answer('grid','c-fixed','замена')
+    answer('grid','c-answer','<p onclick="x()"><strong>Мой ответ</strong></p>')
+    state=copies.buildState(copy,'student')
+    expect(state.states.grid?.answers).toEqual({'c-answer':'<p><strong>Мой ответ</strong></p>'})
+    const revised=parseExercise('fillTable',{text:'',rows:[[{id:'c-new',text:''},{id:'c-answer',text:''},{id:'c-fixed',text:'Значение'}]]})
+    expect(revised.doc.keys.map(k=>state.states.grid?.answers[k])).toEqual([undefined,'<p><strong>Мой ответ</strong></p>'])
+  } finally { h.close!(student) }
+})
+
+it('ученик видит только использованные в ключе выделения, учитель сохраняет палитру', () => {
+  const tools = ['bold', 'red', 'blue']
+  const {copy} = setup([
+    {id:'none', type:'marks', title:'', content:{text:'Без отметок', tools}},
+    {id:'one', type:'marks', title:'', content:{text:'Два слова', roles:{w0:'red', w1:'red'}, tools}},
+    {id:'many', type:'marks', title:'', content:{text:'Три разных слова', roles:{w0:'blue', w2:'bold'}, tools}},
+  ])
+  const student = copies.buildState(copy, 'student').blocks
+  expect(student.map(b => b.doc?.tools)).toEqual([[], ['red'], ['bold', 'blue']])
+  expect(student.every(b => b.key === undefined)).toBe(true)
+  expect(copies.buildState(copy, 'teacher').blocks.map(b => b.doc?.tools)).toEqual([tools, tools, tools])
+})
+
+
+it('validates interaction targets independently from the visible fallback', () => {
+  const {copy} = setup()
+  const main = {blockId:'e', scope:'main', progress:0.3}
+  const section = {...main, blockId:'s'}
+  const focus = {target:section, at:1}
+  const normalize = (blocks: unknown[], target = focus.target) => presence.normalizeViewport(copy, {blocks, primary:main, focus:{target, at:1}})
+  expect(normalize([main,section]).primary?.blockId).toBe('s')
+  expect(normalize([main])).toMatchObject({primary:main, focus})
+  expect(normalize([main], {...section,blockId:'missing'}).focus).toBeUndefined()
+  expect(presence.normalizeViewport(copy,{blocks:[main],primary:main})).toMatchObject({primary:main})
+})
+
+it('keeps teacher focus separate for two panels and distinguishes homework instances', async () => {
+  const { id, copy } = setup()
+  const other = copies.getCopy(copies.createCopy(id, 'Борис'))
+  const first = copies.addHomework(copy, 'e')
+  const second = copies.addHomework(copy, 'e')
+  const note = copies.addHomeworkText(other, { text: 'Прочитать' })
+  copies.saveSettings(copy)
+  copies.saveSettings(other)
+  const firstRow = { blockId: 'e', hwId: first.id, scope: 'homework', progress: .2 }
+  const secondRow = { ...firstRow, hwId: second.id }
+  const textRow = { ...firstRow, blockId: '', hwId: note.id }
+  const panel = (copyId: string, target: typeof firstRow, blocks: typeof firstRow[]) => ({
+    copyId, viewport: { focus: { target, at: 1 }, primary: target, blocks },
+  })
+  const h = await handler(), teacher = peer(id, 'teacher')
+  h.open!(teacher)
+  try {
+    message(h, teacher, { t:'subscribe', copies:[copy.id, other.id] })
+    message(h, teacher, { t:'pulse', active:true, activity:'interacting', viewport:{blocks:[]}, panels:[
+      panel(copy.id, secondRow, [firstRow, secondRow]), panel(other.id, textRow, [textRow]),
+    ] })
+    for (const [copyId, expected] of [[copy.id,secondRow],[other.id,textRow]] as const) {
+      expect(presence.workbookParticipants(id,'student',copyId).find(p=>p.role==='teacher')?.viewport)
+        .toMatchObject({ primary: expected, focus: {target: expected} })
+    }
+    expect(presence.normalizeViewport(copy, panel(copy.id,textRow,[textRow]).viewport).primary).toBeUndefined()
+  } finally { h.close!(teacher) }
+})
 
 describe('сохранение мастер-тетради и копии учеников',()=>{
  it('изменённое упражнение с данными остаётся прежней версией «С», новая версия скрыта',()=>{
@@ -169,6 +247,20 @@ describe('назначения ДЗ и сводки',()=>{
   save(id,[section,{...exercise,content:{text:'Н/о/вый'}}])
   expect(copies.getCopy(copy.id).settings.homework).toMatchObject([{id:text.id,text:'Прислать скриншот'},{blockId:'e',due:'2030-01-10',group:'СПП',note:'2-й столбик'}])
  })
+ it('хранит ссылки относительно очищенного текста и проверяет адреса и диапазоны', () => {
+  const {copy} = setup()
+  const link = {from: 2, to: 5, href: 'https://example.org/task'}
+  const h = copies.addHomeworkText(copy, {text: '  раз два ', links: [link]})
+  copies.saveSettings(copy)
+  expect(copies.buildState(copies.getCopy(copy.id), 'student').homework[0]).toMatchObject({
+    text: 'раз два', links: [{...link, from: 0, to: 3}],
+  })
+  for (const links of [[{...link, href: 'javascript:alert(1)'}], [{...link, to: 8}], [link, link]]) {
+    expect(() => copies.editHomework(h, {text: 'раз два', links})).toThrow('ссылки')
+  }
+  copies.editHomework(h, {text: 'другой текст'})
+  expect(h.links).toBeUndefined()
+ })
  it('заметки учителя к дате и общая не попадают в состояние ученика',()=>{
   const {copy,block}=setup();copies.addHomework(copy,block.id,{due:'2030-01-10'});copies.setHomeworkDateNote(copy,'2030-01-10','повторить при-/пре-');copies.setHomeworkNote(copy,'готовимся к заданию 6');copies.saveSettings(copy)
   const fresh=copies.getCopy(copy.id)
@@ -232,7 +324,7 @@ describe('«Готово» учителя и раскрытие результа
   expect(copies.buildState(copy,'teacher').homework[0]?.score).toMatchObject({total:2,correct:1});expect(copies.buildState(copy,'student').homework[0]?.score).toBeUndefined()
  })
  it.each(EXERCISE_TYPES)('%s: учитель засчитывает и снимает «Готово», поля закрыты для обоих',type=>{
-  const content=type==='cards'||type==='dictation'?{text:'слово — word'}:type==='table'?{text:'Гласные: а, о'}:type==='essay'?{text:'Напишите текст'}:type==='brackets'?{text:'/пол-яблока/ и /не был/'}:type==='matching'?{text:'',pairs:[{left:{text:'кот'},right:{text:'cat'}}]}:{text:'М/а/ма м/ы/ла.'}
+  const content=type==='stress'?{text:'Иксы'}:type==='cards'||type==='dictation'?{text:'слово — word'}:type==='table'?{text:'Гласные: а, о'}:type==='essay'?{text:'Напишите текст'}:type==='brackets'?{text:'/пол-яблока/ и /не был/'}:type==='matching'?{text:'',pairs:[{left:{text:'кот'},right:{text:'cat'}}]}:{text:'М/а/ма м/ы/ла.'}
   const {copy,block}=setup([{...exercise,type,content}]);const key=copies.copyBlocks(copy).parsed.get(block.id)!.doc.keys[0]!
   copies.setDone(copy.id,block.id,true)
   expect(copies.buildState(copies.getCopy(copy.id),'student').states[block.id]?.done).toBe(true)

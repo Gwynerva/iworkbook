@@ -42,20 +42,31 @@ export function normalizeViewport(copy: Copy, raw: unknown): ViewportPosition {
   const one = (value: unknown): VisibleBlock | undefined => {
     const v = value as Partial<VisibleBlock> | null
     if (!v || typeof v !== 'object' || typeof v.blockId !== 'string') return
+    if (v.scope === 'homework' && !v.blockId && homework.some(h => h.id === v.hwId && !h.blockId)) {
+      return { blockId: '', hwId: v.hwId, scope: 'homework', progress: Math.min(1, Math.max(0, Number(v.progress) || 0)) }
+    }
     const block = access.byId.get(v.blockId)
     if (!block || !access.canSee(block.id)) return
     const scope = v.scope
     if (scope !== 'main' && scope !== 'homework') return
     if (scope === 'main' ? access.hidden(block.id) : !homework.some((h) => h.id === v.hwId && h.blockId === block.id)) return
-    const length = markableLength(block, access.parsed.get(block.id))
+    const parsed = access.parsed.get(block.id)
     const o = v.offset
-    const offset = o && (o.kind === 'token' || o.kind === 'text') && Number.isInteger(o.value) && o.value >= 0 && o.value < length ? { kind: o.kind, value: o.value } : undefined
+    const length = o?.kind === 'field'
+      ? (block.type === 'editing' || block.type === 'fillTable' || block.type === 'stress' ? parsed?.doc.keys.length ?? 0 : block.type === 'essay' ? 1 : block.type === 'dictation' ? parsed?.doc.pairs?.length ?? 0 : 0)
+      : markableLength(block, parsed)
+    const offset = o && (o.kind === 'token' || o.kind === 'text' || o.kind === 'field') && Number.isInteger(o.value) && o.value >= 0 && o.value < length ? { kind: o.kind, value: o.value } : undefined
     return { blockId: block.id, code: codes.get(block.id), scope, ...(scope === 'homework' ? { hwId: v.hwId } : {}), progress: Math.min(1, Math.max(0, Number(v.progress) || 0)), offset }
   }
-  const r = raw as { blocks?: unknown; primary?: unknown } | null
+  const r = raw as { blocks?: unknown; primary?: unknown; focus?: {target?: unknown; at?: number} } | null
   const blocks = (Array.isArray(r?.blocks) ? r.blocks.slice(0, 128) : []).map(one).filter((b): b is VisibleBlock => !!b)
   const candidate = one(r?.primary)
-  return { blocks, primary: candidate && blocks.some((b) => samePosition(b, candidate)) ? candidate : blocks[0] }
+  const target = one(r?.focus?.target)
+  const at = r?.focus?.at
+  const focus = target && typeof at === 'number' && Number.isFinite(at) && at > 0 ? { target, at: Math.min(Date.now(), at) } : undefined
+  const focused = blocks.find(b => focus && samePosition(b, focus.target))
+  const primary = candidate && blocks.some(b => samePosition(b, candidate)) ? candidate : undefined
+  return { blocks, ...(focus && { focus }), primary: focused && (!primary || !samePosition(focused, primary)) ? focused : primary ?? blocks[0] }
 }
 
 /** Ученики тетради и их сводки — один раз на рассылку присутствия */
@@ -79,13 +90,14 @@ export function workbookParticipants(workbookId: string, viewerRole: Role = 'tea
   return [...groups.entries()].flatMap(([id, tabs]): Participant[] => {
     const role = id === 'teacher' ? 'teacher' : 'student'
     // Ученику важна только вкладка учителя, где открыта его панель
-    const relevant = role === 'teacher' && viewerRole === 'student' ? tabs.filter((p) => subscriptions(p).includes(viewerCopyId!) && !!peerState(p).panelPositions?.[viewerCopyId!]?.primary) : tabs
-    const best = [...relevant].sort((a, b) => Number(live(b)) - Number(live(a)) || (peerState(b).seen ?? 0) - (peerState(a).seen ?? 0))[0]
+    const relevant = role === 'teacher' && viewerRole === 'student' ? tabs.filter((p) => subscriptions(p).includes(viewerCopyId!) && !!peerState(p).panelPositions?.[viewerCopyId!]) : tabs
+    const position = (p: Peer) => role === 'teacher' && viewerCopyId ? peerState(p).panelPositions?.[viewerCopyId] : peerPresence(p).viewport
+    const best = [...relevant].sort((a, b) => Number(live(b)) - Number(live(a)) || (position(b)?.focus?.at ?? 0) - (position(a)?.focus?.at ?? 0) || (peerState(b).seen ?? 0) - (peerState(a).seen ?? 0))[0]
     const active = !!best && live(best)
     const copy = role === 'student' ? room.copies.get(id) : undefined
     if (role === 'student' && !copy) return []
     const summary = copy && room.summaries.get(copy.id)
-    const stored = role === 'teacher' && viewerCopyId ? (best ? peerState(best).panelPositions?.[viewerCopyId] : lastTeacherPositions.get(viewerCopyId)) : best ? peerPresence(best).viewport : undefined
+    const stored = role === 'teacher' && viewerCopyId ? (active && best ? position(best) : lastTeacherPositions.get(viewerCopyId) ?? (best && position(best))) : best ? peerPresence(best).viewport : undefined
     const viewerCopy = viewerCopyId ? room.copies.get(viewerCopyId) : undefined
     const viewport = viewerRole === 'student' && role === 'teacher' ? (stored && viewerCopy ? normalizeViewport(viewerCopy, stored) : undefined) : stored
     return [{ id, role, name: role === 'teacher' ? 'Учитель' : copy!.alias, active, lastActiveAt: summary?.lastActiveAt || undefined, progress: summary?.progress, activity: best ? peerPresence(best).activity : undefined, last: !active, withYou: role === 'teacher' && viewerRole === 'student' ? !!best : undefined, viewport }]
