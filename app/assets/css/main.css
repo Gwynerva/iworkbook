@@ -1,0 +1,772 @@
+@import "tailwindcss";
+@import "./accents.generated.css";
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ============================================================
+   Material Design 3 — дизайн-система сайта. Описание: docs/DESIGN.md
+   Цвета: схема Fidelity (material-color-utilities). Значения ниже — запасные (индиго);
+   рабочие схемы для каждого акцента — в accents.generated.css (npm run accents),
+   акцент выбирается атрибутом data-accent на <html>.
+   ============================================================ */
+@layer base {
+  :root {
+    color-scheme: light;
+    --md-primary:#3525cd; --md-on-primary:#ffffff; --md-primary-container:#4f46e5; --md-on-primary-container:#dad7ff;
+    --md-secondary:#5c5a9f; --md-on-secondary:#ffffff; --md-secondary-container:#e2dfff; --md-on-secondary-container:#454386;
+    --md-tertiary:#7e3000; --md-on-tertiary:#ffffff; --md-tertiary-container:#ffdbcb; --md-on-tertiary-container:#7a3000;
+    --md-error:#ba1a1a; --md-on-error:#ffffff; --md-error-container:#ffdad6; --md-on-error-container:#93000a;
+    --md-success:#1b6c3c; --md-success-container:#a4f4b8; --md-on-success-container:#00522a;
+    --md-warning:#7a5900; --md-warning-container:#ffdf9e; --md-on-warning-container:#5c4200;
+    --md-surface:#fcf8ff; --md-on-surface:#1b1b24; --md-surface-variant:#e4e1f0; --md-on-surface-variant:#464555;
+    --md-surface-container-lowest:#ffffff; --md-surface-container-low:#f6f2ff; --md-surface-container:#f0ecf9;
+    --md-surface-container-high:#eae6f4; --md-surface-container-highest:#e4e1ee; --md-surface-dim:#dcd8e5;
+    --md-outline:#777587; --md-outline-variant:#c7c4d8;
+    --md-inverse-surface:#302f39; --md-inverse-on-surface:#f3effc; --md-inverse-primary:#c3c0ff;
+    --md-scrim:#000000;
+    --md-elev-1:0 1px 2px rgb(0 0 0 / .3), 0 1px 3px 1px rgb(0 0 0 / .15);
+    --md-elev-2:0 1px 2px rgb(0 0 0 / .3), 0 2px 6px 2px rgb(0 0 0 / .15);
+    --md-elev-3:0 4px 8px 3px rgb(0 0 0 / .15), 0 1px 3px rgb(0 0 0 / .3);
+  }
+  :root.dark {
+    color-scheme: dark;
+    --md-primary:#c3c0ff; --md-on-primary:#1d00a5; --md-primary-container:#4f46e5; --md-on-primary-container:#dad7ff;
+    --md-secondary:#c3c0ff; --md-on-secondary:#2d2a6e; --md-secondary-container:#413f82; --md-on-secondary-container:#d5d2ff;
+    --md-tertiary:#ffb695; --md-on-tertiary:#571e00; --md-tertiary-container:#7a3000; --md-on-tertiary-container:#ffdbcb;
+    --md-error:#ffb4ab; --md-on-error:#690005; --md-error-container:#93000a; --md-on-error-container:#ffdad6;
+    --md-success:#88d79d; --md-success-container:#005228; --md-on-success-container:#a4f4b8;
+    --md-warning:#f2c048; --md-warning-container:#5c4200; --md-on-warning-container:#ffdf9e;
+    --md-surface:#13121b; --md-on-surface:#e4e1ee; --md-surface-variant:#464555; --md-on-surface-variant:#c7c4d8;
+    --md-surface-container-lowest:#0e0d16; --md-surface-container-low:#1b1b24; --md-surface-container:#1f1f28;
+    --md-surface-container-high:#2a2933; --md-surface-container-highest:#35343e; --md-surface-dim:#13121b;
+    --md-outline:#918fa1; --md-outline-variant:#464555;
+    --md-inverse-surface:#e4e1ee; --md-inverse-on-surface:#302f39; --md-inverse-primary:#4d44e3;
+  }
+}
+
+@theme inline {
+  --font-sans: "Segoe UI Variable Text", "Segoe UI Variable", "Roboto Flex", Roboto, "Inter", ui-sans-serif, system-ui, sans-serif;
+
+  --color-primary: var(--md-primary);
+  --color-on-primary: var(--md-on-primary);
+  --color-primary-container: var(--md-primary-container);
+  --color-on-primary-container: var(--md-on-primary-container);
+  --color-secondary: var(--md-secondary);
+  --color-on-secondary: var(--md-on-secondary);
+  --color-secondary-container: var(--md-secondary-container);
+  --color-on-secondary-container: var(--md-on-secondary-container);
+  --color-tertiary: var(--md-tertiary);
+  --color-on-tertiary: var(--md-on-tertiary);
+  --color-tertiary-container: var(--md-tertiary-container);
+  --color-on-tertiary-container: var(--md-on-tertiary-container);
+  --color-error: var(--md-error);
+  --color-on-error: var(--md-on-error);
+  --color-error-container: var(--md-error-container);
+  --color-on-error-container: var(--md-on-error-container);
+  --color-success: var(--md-success);
+  --color-success-container: var(--md-success-container);
+  --color-on-success-container: var(--md-on-success-container);
+  --color-warning: var(--md-warning);
+  --color-warning-container: var(--md-warning-container);
+  --color-on-warning-container: var(--md-on-warning-container);
+  --color-surface: var(--md-surface);
+  --color-on-surface: var(--md-on-surface);
+  --color-surface-variant: var(--md-surface-variant);
+  --color-on-surface-variant: var(--md-on-surface-variant);
+  --color-surface-container-lowest: var(--md-surface-container-lowest);
+  --color-surface-container-low: var(--md-surface-container-low);
+  --color-surface-container: var(--md-surface-container);
+  --color-surface-container-high: var(--md-surface-container-high);
+  --color-surface-container-highest: var(--md-surface-container-highest);
+  --color-surface-dim: var(--md-surface-dim);
+  --color-outline: var(--md-outline);
+  --color-outline-variant: var(--md-outline-variant);
+  --color-inverse-surface: var(--md-inverse-surface);
+  --color-inverse-on-surface: var(--md-inverse-on-surface);
+  --color-inverse-primary: var(--md-inverse-primary);
+  --color-scrim: var(--md-scrim);
+
+  /* Форма M3 */
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 28px;
+
+  /* Типографическая шкала M3 (размер / межстрочный) */
+  --text-display-small: 2.25rem;   --text-display-small--line-height: 2.75rem;
+  --text-headline-large: 2rem;     --text-headline-large--line-height: 2.5rem;
+  --text-headline-medium: 1.75rem; --text-headline-medium--line-height: 2.25rem;
+  --text-headline-small: 1.5rem;   --text-headline-small--line-height: 2rem;
+  --text-title-large: 1.375rem;    --text-title-large--line-height: 1.75rem;
+  --text-title-medium: 1rem;       --text-title-medium--line-height: 1.5rem;
+  --text-title-small: .875rem;     --text-title-small--line-height: 1.25rem;
+  --text-body-large: 1rem;         --text-body-large--line-height: 1.5rem;
+  --text-body-medium: .875rem;     --text-body-medium--line-height: 1.25rem;
+  --text-body-small: .75rem;       --text-body-small--line-height: 1rem;
+  --text-label-large: .875rem;     --text-label-large--line-height: 1.25rem;
+  --text-label-medium: .75rem;     --text-label-medium--line-height: 1rem;
+  --text-label-small: .6875rem;    --text-label-small--line-height: 1rem;
+
+  --shadow-elev-1: var(--md-elev-1);
+  --shadow-elev-2: var(--md-elev-2);
+  --shadow-elev-3: var(--md-elev-3);
+}
+
+@layer base {
+  /* Совместимость со старыми переменными (автозаполнение полей, картинки теории) */
+  :root, :root.dark {
+    --control-bg:var(--md-surface-container-lowest); --control-ink:var(--md-on-surface);
+  }
+  html { background-color:var(--md-surface); }
+  body { @apply min-h-screen bg-surface text-on-surface antialiased; }
+  /* Плавная смена темы и акцента — только после первой отрисовки, чтобы не было вспышки */
+  html.theme-ready body { transition: background-color .2s, color .2s; }
+  .page-surface { background-color:var(--md-surface); }
+  button, select, summary, [role=button], [role=menuitem], [role=option], [role=radio] { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  input, textarea, select { color: inherit; }
+  select { background-color:var(--md-surface-container-lowest); color:var(--md-on-surface); }
+  option, optgroup { background-color:var(--md-surface-container-lowest); color:var(--md-on-surface); }
+  option:disabled, optgroup:disabled { color:var(--md-on-surface-variant); }
+  input[type=checkbox], input[type=radio], input[type=range] { accent-color:var(--md-primary); }
+  input[type=checkbox], input[type=radio] { width: 1.125rem; height: 1.125rem; }
+  input::placeholder, textarea::placeholder { color:var(--md-on-surface-variant); opacity:1; }
+  ::selection { background-color:var(--md-inverse-primary); color:var(--md-on-surface); }
+  /* Один фокус с клавиатуры на весь сайт: кольцо 2px цвета акцента по форме самого элемента.
+     У элементов «от края до края» (пункты меню, строки списков) кольцо уходит внутрь: -outline-offset-2. */
+  :focus-visible { outline: 2px solid var(--md-primary); outline-offset: 2px; }
+}
+
+/* Outside the utility layers: browser autofill must not restore a pale fill with light text. */
+input:autofill, textarea:autofill {
+  color:var(--control-ink);-webkit-text-fill-color:var(--control-ink);caret-color:var(--control-ink);
+  box-shadow:0 0 0 1000px var(--field-fill,var(--control-bg)) inset,var(--tw-ring-offset-shadow,0 0 #0000),var(--tw-ring-shadow,0 0 #0000),var(--tw-shadow,0 0 #0000);
+}
+
+/* ---------- слои ----------
+   Одна шкала на весь сайт: липкие шапки → диалоги → всплывающие поверхности (меню можно открыть из диалога) → snackbar. */
+@utility z-sticky { z-index: 40; }
+@utility z-dialog { z-index: 70; }
+@utility z-popover { z-index: 80; }
+@utility z-snackbar { z-index: 90; }
+
+/* ---------- компоненты M3 ----------
+   Слой состояния: hover 8%, focus/pressed 10% цвета содержимого поверх фона. Слой всегда повторяет форму
+   самого элемента (border-radius: inherit), поэтому подсветка не выходит за его контур. */
+@utility state-layer {
+  position: relative;
+  isolation: isolate;
+  &::before { content:''; position:absolute; inset:0; border-radius:inherit; background:currentColor; opacity:0; pointer-events:none; transition:opacity .15s; z-index:-1; }
+  @media (hover: hover) {
+    &:hover:not(:disabled, [aria-disabled=true], [data-disabled])::before { opacity:.08; }
+  }
+  &:focus-visible::before, &[data-highlighted]::before, &:active:not(:disabled, [aria-disabled=true], [data-disabled])::before { opacity:.1; }
+}
+
+/* Кнопки: filled / tonal / outlined / text */
+@utility btn-filled {
+  @apply state-layer inline-flex h-10 items-center justify-center gap-2 rounded-full bg-primary px-6 text-label-large font-medium whitespace-nowrap text-on-primary transition-shadow hover:shadow-elev-1 disabled:bg-on-surface/12 disabled:text-on-surface/38 disabled:shadow-none;
+}
+@utility btn-tonal {
+  @apply state-layer inline-flex h-10 items-center justify-center gap-2 rounded-full bg-secondary-container px-6 text-label-large font-medium whitespace-nowrap text-on-secondary-container disabled:bg-on-surface/12 disabled:text-on-surface/38;
+}
+@utility btn-outlined {
+  @apply state-layer inline-flex h-10 items-center justify-center gap-2 rounded-full border border-outline px-6 text-label-large font-medium whitespace-nowrap text-primary disabled:border-on-surface/12 disabled:text-on-surface/38;
+}
+@utility btn-text {
+  @apply state-layer inline-flex h-10 items-center justify-center gap-2 rounded-full px-3 text-label-large font-medium whitespace-nowrap text-primary disabled:text-on-surface/38;
+}
+@utility btn-danger {
+  @apply state-layer inline-flex h-10 items-center justify-center gap-2 rounded-full bg-error px-6 text-label-large font-medium whitespace-nowrap text-on-error focus-visible:outline-error disabled:bg-on-surface/12 disabled:text-on-surface/38;
+}
+/* Компактная высота для панелей инструментов и плотных форм */
+@utility btn-sm {
+  height: 2.25rem;
+  padding-inline: 1rem;
+}
+
+/* Icon buttons: standard / tonal / filled / outlined — 40px, круглые */
+@utility icon-btn {
+  @apply state-layer inline-flex size-10 shrink-0 items-center justify-center rounded-full text-on-surface-variant disabled:text-on-surface/38;
+}
+@utility icon-btn-tonal {
+  @apply icon-btn bg-secondary-container text-on-secondary-container;
+}
+@utility icon-btn-filled {
+  @apply icon-btn bg-primary text-on-primary;
+}
+@utility icon-btn-outlined {
+  @apply icon-btn border border-outline-variant;
+}
+
+/* Outlined text field: 56px, в плотных формах 48px (input-md) и 40px (input-sm); многострочное — input-area.
+   Подпись над полем — field-label. */
+@utility input-base {
+  @apply block w-full min-w-0 rounded-xs border border-outline bg-transparent text-on-surface outline-none transition-[border-color,box-shadow] hover:border-on-surface focus:border-primary focus:shadow-[inset_0_0_0_1px_var(--md-primary)] disabled:border-on-surface/12 disabled:text-on-surface/38;
+}
+@utility input {
+  @apply input-base h-14 px-4 text-body-large;
+}
+@utility input-md {
+  @apply input-base h-12 px-4 text-body-large;
+}
+@utility input-sm {
+  @apply input-base h-10 px-3 text-body-medium;
+}
+@utility input-area {
+  @apply input-base min-h-14 px-4 py-3 text-body-large;
+}
+@utility field-label {
+  @apply mb-1 block text-label-large text-on-surface-variant;
+}
+/* Кнопка выпадающего списка (UiSelect) выглядит как поле */
+@utility select-trigger {
+  @apply inline-flex items-center justify-between gap-2 text-left data-[state=open]:border-primary data-[state=open]:shadow-[inset_0_0_0_1px_var(--md-primary)];
+}
+
+/* Cards */
+@utility card {
+  @apply rounded-md border border-outline-variant bg-surface-container-lowest p-4 shadow-elev-1;
+}
+
+/* Menu, popover, dialog. Пункты меню — во всю ширину, поверхность обрезает углы. */
+@utility menu-surface {
+  @apply overflow-hidden rounded-xs bg-surface-container py-2 text-on-surface shadow-elev-2;
+}
+@utility menu-item {
+  @apply state-layer flex min-h-12 w-full cursor-pointer items-center gap-3 px-3 text-left text-label-large text-on-surface -outline-offset-2 data-[disabled]:cursor-not-allowed data-[disabled]:text-on-surface/38 data-[highlighted]:outline-none disabled:text-on-surface/38;
+}
+@utility menu-item-selected {
+  @apply bg-secondary-container text-on-secondary-container;
+}
+@utility popover-surface {
+  @apply rounded-md bg-surface-container p-4 text-on-surface shadow-elev-2 outline-none;
+}
+@utility dialog-surface {
+  @apply rounded-xl bg-surface-container-high text-on-surface shadow-elev-3 outline-none;
+}
+
+/* Segmented button: сегменты заполняют контейнер-капсулу, крайние повторяют её скругление */
+@utility segmented {
+  @apply inline-flex h-10 overflow-hidden rounded-full border border-outline;
+  & > * { @apply state-layer inline-flex min-w-0 flex-1 items-center justify-center gap-1.5 px-2 text-label-large whitespace-nowrap text-on-surface -outline-offset-2; }
+  & > * + * { @apply border-l border-outline; }
+  & > :first-child { border-radius: 999px 0 0 999px; }
+  & > :last-child { border-radius: 0 999px 999px 0; }
+  & > [aria-checked=true], & > [data-state=on] { @apply bg-secondary-container text-on-secondary-container; }
+}
+
+/* Образец акцентного цвета в настройках: круг 36px, при наведении и у выбранного — кольцо той же формы */
+@utility accent-swatch {
+  @apply inline-flex size-9 items-center justify-center rounded-full text-white transition-shadow;
+  background: var(--swatch);
+  &:hover, &[aria-checked=true] { box-shadow: 0 0 0 2px var(--md-surface-container), 0 0 0 4px var(--swatch); }
+  & svg { filter: drop-shadow(0 0 1px rgb(0 0 0 / .6)); }
+}
+
+/* Chips */
+@utility chip {
+  @apply state-layer inline-flex h-8 items-center gap-2 rounded-sm border border-outline-variant px-3 text-label-large whitespace-nowrap text-on-surface-variant;
+}
+@utility chip-selected {
+  @apply chip border-transparent bg-secondary-container text-on-secondary-container;
+}
+/* Небольшая метка-статус в строке («Черновик», «ДЗ 2», «Скрыто») */
+@utility tag {
+  @apply inline-flex shrink-0 items-center rounded-xs px-1.5 text-label-small font-medium whitespace-nowrap;
+}
+
+/* List item: строка подсвечивается целиком, от края до края контейнера */
+@utility list-row {
+  @apply state-layer flex min-h-14 w-full items-center gap-4 px-4 py-2 text-left -outline-offset-2;
+}
+/* Строка-ссылка с отдельными кнопками справа: ссылка растянута на всю строку, подсвечивается строка целиком,
+   а кнопки (ручка переноса, иконки действий) лежат поверх и подсвечиваются сами — своим кругом. */
+@utility row {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  &::before { content:''; position:absolute; inset:0; background:var(--md-on-surface); opacity:0; pointer-events:none; transition:opacity .15s; z-index:-1; }
+  @media (hover: hover) { &:has(> .row-link:hover)::before { opacity:.08; } }
+  &:has(> .row-link:focus-visible)::before, &:has(> .row-link:active)::before { opacity:.1; }
+  &:has(> .row-link:focus-visible) { outline: 2px solid var(--md-primary); outline-offset: -2px; }
+  & > .row-link { outline: none; }
+  & > .row-link::after { content:''; position:absolute; inset:0; }
+  /* подписи с подсказкой внутри ссылки — над растянутой областью, иначе наведение до них не доходит; щелчок всё равно открывает ссылку */
+  & > .row-link :is([title], [data-tooltip]) { position: relative; z-index: 1; }
+  & > :not(.row-link) { position: relative; z-index: 1; }
+}
+/* Полоса прокрутки слева (оглавление): контейнер справа-налево, содержимое — как обычно.
+   Сам вид полосы задан для всего сайта — см. «Скроллбар» в конце файла. */
+@utility scrollbar-start {
+  direction: rtl;
+  & > * { direction: ltr; }
+}
+
+/* Пункт навигации по разделам — капсула и в колонке, и в выдвижной панели */
+@utility nav-item {
+  @apply state-layer flex w-full items-baseline gap-2 rounded-full py-2 pr-4 text-left;
+}
+
+/* Появление и исчезновение всплывающих поверхностей и диалогов. Исчезают быстрее, чем появляются.
+   Reka UI держит элемент в DOM, пока идёт анимация закрытия (data-state="closed"); UiDialog, который
+   размонтирует родитель, доигрывает её на копии (см. ui/Dialog.vue). */
+@keyframes ui-pop { from { opacity: 0; transform: translateY(-4px); } }
+@keyframes ui-pop-out { to { opacity: 0; transform: translateY(-4px); } }
+@keyframes ui-fade { from { opacity: 0; } }
+@keyframes ui-fade-out { to { opacity: 0; } }
+@keyframes ui-rise { from { opacity: 0; transform: translateY(12px); } }
+@keyframes ui-rise-out { to { opacity: 0; transform: translateY(8px); } }
+@keyframes ui-slide { from { transform: translateX(100%); } }
+@keyframes ui-slide-out { to { transform: translateX(100%); } }
+@utility ui-pop {
+  animation: ui-pop .14s ease-out;
+  &[data-state=closed] { animation: ui-pop-out .09s ease-in forwards; }
+}
+@utility ui-fade {
+  animation: ui-fade .18s ease-out;
+  &[data-state=closed] { animation: ui-fade-out .12s ease-in forwards; }
+}
+@utility ui-rise {
+  animation: ui-rise .2s cubic-bezier(.2, 0, 0, 1);
+  &[data-state=closed] { animation: ui-rise-out .12s ease-in forwards; }
+}
+/* Выезд слева: оглавление в режиме кнопки — там же, где оно стоит, когда пристыковано */
+@keyframes ui-slide-start { from { transform: translateX(-100%); } }
+@keyframes ui-slide-start-out { to { transform: translateX(-100%); } }
+@utility ui-slide-start {
+  animation: ui-slide-start .22s cubic-bezier(.2, 0, 0, 1);
+  &[data-state=closed] { animation: ui-slide-start-out .15s ease-in forwards; }
+}
+@utility ui-slide {
+  animation: ui-slide .22s cubic-bezier(.2, 0, 0, 1);
+  &[data-state=closed] { animation: ui-slide-out .15s ease-in forwards; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-pop, .ui-fade, .ui-rise, .ui-slide, .ui-slide-start { animation: none !important; }
+}
+
+/* Панель оглавления: одна и та же — пристыкованная слева и выдвижная (navigation drawer M3) */
+.toc-panel { @apply flex min-h-0 flex-col rounded-r-lg bg-surface-container-low p-3 text-on-surface; }
+/* Пристыкованная панель — постоянная часть экрана: на тон темнее страницы в обеих темах (выдвижная лежит поверх и остаётся светлее) */
+.toc-panel.toc-docked { @apply bg-surface-container; }
+:root.dark .toc-panel.toc-docked { background-color: color-mix(in srgb, var(--md-surface-container-lowest) 72%, #000); }
+
+/* Всплывающие элементы, которые показываются через v-if (меню выбора в упражнении, подсказка проверки,
+   выбор типа блока, зона переноса, плашка при переносе): <Transition name="pop">. Появление — проявление
+   с лёгким ростом, исчезновение быстрее. Поверхности Reka UI делают то же через ui-pop и data-state. */
+.pop-enter-active { transition: opacity .14s ease-out, transform .16s cubic-bezier(.2, 0, 0, 1); }
+.pop-leave-active { transition: opacity .09s ease-in, transform .09s ease-in; pointer-events: none; }
+.pop-enter-from, .pop-leave-to { opacity: 0; transform: scale(.96); }
+/* Уведомления: <TransitionGroup name="snack"> — поднимаются снизу, уходят быстрее, остальные плавно сдвигаются */
+.snack-enter-active { transition: opacity .18s ease-out, transform .2s cubic-bezier(.2, 0, 0, 1); }
+.snack-leave-active { transition: opacity .12s ease-in, transform .12s ease-in; }
+.snack-enter-from { opacity: 0; transform: translateY(12px); }
+.snack-leave-to { opacity: 0; transform: scale(.96); }
+.snack-move { transition: transform .2s cubic-bezier(.2, 0, 0, 1); }
+@media (prefers-reduced-motion: reduce) {
+  .pop-enter-active, .pop-leave-active, .snack-enter-active, .snack-leave-active, .snack-move { transition: none; }
+}
+
+/* Оглавление: смена «разделы ↔ результаты поиска» и подсветка блока, к которому перешли из поиска */
+.toc-swap-enter-active, .toc-swap-leave-active { transition: opacity .12s ease, transform .12s ease; }
+.toc-swap-leave-active { transition-duration: .08s; }
+.toc-swap-enter-from, .toc-swap-leave-to { opacity: 0; transform: translateY(-4px); }
+.toc-search::-webkit-search-cancel-button { display: none; }
+@keyframes toc-hit { 0%, 55% { outline-color: var(--md-primary); } 100% { outline-color: transparent; } }
+.toc-hit { outline: 3px solid transparent; outline-offset: 3px; animation: toc-hit 1.4s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .toc-swap-enter-active, .toc-swap-leave-active { transition: none; }
+}
+
+/* Drag handle и SortableJS */
+@utility drag-handle {
+  @apply state-layer inline-flex h-10 w-6 shrink-0 cursor-grab touch-none items-center justify-center rounded-xs text-on-surface-variant active:cursor-grabbing;
+}
+/* Sortable двигает элементы через transform: никакие tailwind-переходы на них не должны вмешиваться */
+.sortable-ghost, .sortable-chosen, .sortable-drag, .sortable-fallback { transition-property: none !important; }
+.sortable-ghost { opacity: .35; }
+.sortable-chosen:not(.sortable-ghost) { box-shadow: var(--md-elev-3); }
+.sortable-fallback { opacity: .95 !important; box-shadow: var(--md-elev-3); z-index: 1000; }
+.sortable-dragging, .sortable-dragging * { cursor: grabbing !important; user-select: none; }
+/* ---------- упражнения ---------- */
+
+/* Поля ответа — одна форма (8px) до и после проверки; наведение — тот же слой состояния, что у кнопок. */
+.exercise .gap {
+  --field-fill:var(--md-secondary-container);
+  @apply rounded-sm border-b-2 border-primary bg-secondary-container px-0.5 text-center font-medium outline-none read-only:cursor-default text-on-secondary-container focus:bg-primary/12;
+}
+.exercise .bracket {
+  @apply rounded-sm px-0.5;
+}
+.exercise .bracket.empty {
+  @apply underline decoration-primary/50 decoration-dotted underline-offset-4;
+}
+/* Отдельные места выбора (скобки, знаки, карточки) всегда на фоне — и до выбора, и после, чтобы их легко найти снова.
+   Слова в «Членах предложения» и «Выделить слова» без фона: кликабельно почти каждое слово. */
+.choosable:not(.m-bgYellow, .m-bgGreen, .m-bgBlue) {
+  @apply state-layer cursor-pointer bg-secondary-container/70;
+}
+.exercise .slot {
+  @apply inline-block min-w-[0.35em] rounded-sm align-baseline font-bold;
+}
+/* Место для запятой видно у каждого промежутка между словами: щелчок ставит запятую, повторный — убирает */
+.exercise .slot:enabled {
+  /* без явной высоты пустая кнопка схлопывается в ноль — по ней не попасть */
+  @apply state-layer mx-px h-[1.15em] min-w-[0.7em] cursor-pointer bg-secondary-container/70 text-center leading-none;
+  vertical-align: -0.15em;
+}
+.exercise .slot:enabled.filled {
+  @apply min-w-[0.5em];
+}
+@media (pointer: coarse) {
+  .exercise .slot:enabled {
+    min-width: 1em;
+  }
+}
+.exercise .space-slot {
+  @apply state-layer cursor-pointer rounded-sm;
+}
+.exercise .word {
+  @apply rounded-sm;
+}
+.exercise .word.pickable { @apply state-layer cursor-pointer; }
+.dictation-input {
+  --field-fill:var(--md-secondary-container);
+  @apply w-full rounded-sm border-b-2 border-primary bg-secondary-container px-2 py-1 text-lg text-on-secondary-container outline-none focus:bg-primary/12;
+}
+/* Столбцы «Таблицы»: сколько задано, но не уже ~9rem — на телефоне лишние переносятся на следующий ряд */
+.table-columns { grid-template-columns: repeat(auto-fit, minmax(max(9rem, calc((100% - (var(--cols) - 1) * .5rem) / var(--cols))), 1fr)); }
+
+/* ---------- проверка: зелёный — верно, жёлтый — не указано, красный — неверно ----------
+   Один набор токенов на все типы упражнений и попапы. Любое поле получает сплошное цветное
+   кольцо по всему периметру (оно может заходить на соседние элементы) и мягкий фон того же тона.
+   У слов цвет и фон — часть ответа («Выделить слова»), поэтому им — только кольцо, без фона. */
+:root {
+  --v-ok: #10b981; --v-ok-bg: #ecfdf5; --v-ok-ink: #065f46;
+  --v-empty: #f59e0b; --v-empty-bg: #fffbeb; --v-empty-ink: #92400e;
+  --v-bad: #ef4444; --v-bad-bg: #fef2f2; --v-bad-ink: #991b1b;
+}
+:root.dark {
+  --v-ok: #34d399; --v-ok-bg: #06302a; --v-ok-ink: #a7f3d0;
+  --v-empty: #fbbf24; --v-empty-bg: #3a2a0a; --v-empty-ink: #fde68a;
+  --v-bad: #f87171; --v-bad-bg: #3f1416; --v-bad-ink: #fecaca;
+}
+.v-ok { --v: var(--v-ok); --v-bg: var(--v-ok-bg); --v-ink: var(--v-ok-ink); }
+.v-empty { --v: var(--v-empty); --v-bg: var(--v-empty-bg); --v-ink: var(--v-empty-ink); }
+.v-bad { --v: var(--v-bad); --v-bg: var(--v-bad-bg); --v-ink: var(--v-bad-ink); }
+:is(.exercise .gap, .exercise .bracket, .exercise .slot, .exercise .word, .dictation-input, .table-card):is(.v-ok, .v-empty, .v-bad) {
+  position: relative;
+  z-index: 1;
+  /* кольцо и мягкое свечение того же цвета */
+  box-shadow: 0 0 0 2px var(--v), 0 0 10px 2px color-mix(in srgb, var(--v) 45%, transparent) !important;
+  border-color: transparent !important;
+  transition: box-shadow .15s, background-color .15s;
+}
+/* наведение и фокус подсвечивают поле тем же цветом, а не общим синим */
+:is(.exercise .gap, .exercise .bracket, .exercise .slot, .exercise .word, .dictation-input, .table-card):is(.v-ok, .v-empty, .v-bad):is(:hover, :focus, :focus-visible) {
+  box-shadow: 0 0 0 2px var(--v), 0 0 14px 4px color-mix(in srgb, var(--v) 60%, transparent) !important;
+  outline: none;
+}
+:is(.exercise .gap, .exercise .bracket, .exercise .slot, .dictation-input, .table-card):is(.v-ok, .v-empty, .v-bad):is(:hover, :focus) {
+  background-color: color-mix(in srgb, var(--v) 22%, var(--v-bg)) !important;
+}
+:is(.exercise .gap, .exercise .bracket, .exercise .slot, .dictation-input, .table-card):is(.v-ok, .v-empty, .v-bad) {
+  background-color: var(--v-bg) !important;
+  color: var(--v-ink);
+}
+.exercise .slot:is(.v-ok, .v-empty, .v-bad) { min-width: .7em; padding: 0 .1em; text-align: center; }
+.exercise .bracket.empty.v-empty { text-decoration-color: var(--v); }
+/* кольцо слова охватывает и подчёркивание члена предложения */
+.exercise .word:is(.v-ok, .v-empty, .v-bad) { padding: 0 .15em .35em; }
+.exercise .v-caret { color: var(--v-empty); font-weight: 700; }
+
+/* Попап проверки: та же карточка, что и меню выбора варианта */
+/* Попап проверки: та же карточка, что и меню выбора варианта. Длинный ответ переносится, а не уходит за экран. */
+.verdict-tip {
+  @apply pointer-events-none absolute bottom-full left-0 z-30 mb-1.5 flex w-max max-w-[min(18rem,calc(100vw-2rem))] flex-col gap-0.5 rounded-xs bg-surface-container px-2.5 py-1.5 text-left text-sm leading-snug font-normal whitespace-normal text-on-surface-variant shadow-elev-2;
+  border-left: 3px solid var(--v);
+  transform-origin: bottom left;
+}
+.verdict-tip.in-menu {
+  @apply static mb-1 w-auto max-w-none rounded-none bg-transparent px-3 py-1 shadow-none ring-0;
+  border-left: 0; border-bottom: 1px solid color-mix(in srgb, var(--v) 35%, transparent);
+}
+.verdict-tip-head { @apply inline-flex items-center gap-1.5 font-semibold; color: var(--v-ink); }
+.verdict-dot { @apply inline-block size-2 shrink-0 rounded-full; background: var(--v); }
+.verdict-tip-answer b { @apply font-semibold text-on-surface; }
+.exercise .menu {
+  transform-origin: top left;
+  @apply absolute top-full left-0 z-30 mt-1 flex w-max max-w-[min(20rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-xs bg-surface-container py-2 text-base leading-normal whitespace-normal text-on-surface shadow-elev-2;
+}
+.exercise .menu > button {
+  @apply state-layer min-h-10 px-3 py-1 text-left -outline-offset-2;
+}
+.exercise .menu > button.on { @apply bg-secondary-container text-on-secondary-container; }
+
+/* Выбор буквы из вариантов: то же поле, что и пропуск, но по нему щёлкают */
+.exercise .gap-choice {
+  @apply min-w-[1.6em] px-1 enabled:cursor-pointer;
+}
+.exercise .gap-choice.empty {
+  @apply text-on-secondary-container/60;
+}
+
+/* Пометки маркером (на проверку не влияют) */
+.exercise.highlighting {
+  touch-action: none;
+  cursor: text;
+}
+/* Пока включён маркер, поля ответа не перехватывают указатель: он попадает в размечаемый текст */
+.exercise.highlighting :is(input, button) {
+  pointer-events: none;
+}
+/* Пометка на поле ответа видна сквозь поле; цвет проверки, если он есть, важнее */
+.exercise [data-atom].hl {
+  @apply rounded-sm;
+}
+.exercise [data-atom].hl > :is(.gap, .slot, .bracket):not(.v-ok, .v-empty, .v-bad) {
+  background-color: transparent;
+}
+/* Предпросмотр выделения, пока указатель ещё ведут */
+::highlight(marker-drag) {
+  background-color: color-mix(in srgb, var(--md-primary) 32%, transparent);
+}
+/* «Соответствие»: карточки столбцов и линии связей */
+.matching-card {
+  @apply flex min-h-11 w-full flex-col items-start gap-1 rounded-sm px-3 py-2 text-left;
+}
+.matching-line {
+  stroke: var(--v, var(--md-primary));
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+/* Shared highlight palette: identical across theory, token and card exercises. */
+:root { --hl-yellow: #fef08a; --hl-green: #bbf7d0; --hl-blue: #bfdbfe; --hl-pink: #fbcfe8; --hl-ink: #172033; }
+:root.dark { --hl-yellow: #49401e; --hl-green: #193e32; --hl-blue: #213d59; --hl-pink: #4c2941; --hl-ink: #f1f5f9; }
+.hl { box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.hl-yellow, .m-bgYellow { background-color: var(--hl-yellow); color: var(--hl-ink); }
+.hl-green, .m-bgGreen { background-color: var(--hl-green); color: var(--hl-ink); }
+.hl-blue, .m-bgBlue { background-color: var(--hl-blue); color: var(--hl-ink); }
+.hl-pink { background-color: var(--hl-pink); color: var(--hl-ink); }
+.hl :is(input, button, a), .hl :is(.m-red,.m-green,.m-blue) { color: var(--hl-ink); }
+
+/* Маркеры для «Выделить слова» */
+.m-bold {
+  @apply font-bold;
+}
+.m-italic {
+  @apply italic;
+}
+.m-red {
+  @apply text-red-600;
+}
+.m-blue {
+  @apply text-blue-600;
+}
+.m-green {
+  @apply text-green-600;
+}
+
+/* Пять видов подчёркивания членов предложения */
+.u-subj,
+.u-pred,
+.u-obj,
+.u-attr {
+  text-decoration-line: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+  text-decoration-skip-ink: none;
+}
+.u-pred {
+  text-decoration-style: double;
+}
+.u-obj {
+  text-decoration-style: dashed;
+}
+.u-attr {
+  text-decoration-style: wavy;
+  text-decoration-thickness: 1.5px;
+}
+.u-adv {
+  /* точка-тире */
+  background-image: linear-gradient(
+    to right,
+    currentColor 0 7px,
+    transparent 7px 10px,
+    currentColor 10px 12px,
+    transparent 12px 15px
+  );
+  background-size: 15px 2px;
+  background-repeat: repeat-x;
+  background-position: 0 calc(100% - 2px);
+  padding-bottom: 4px;
+}
+
+/* ---------- текст теории ---------- */
+
+.rich {
+  @apply leading-relaxed;
+}
+.rich > * + * {
+  @apply mt-3;
+}
+.rich h2 {
+  @apply text-xl font-semibold;
+}
+.rich h3 {
+  @apply text-lg font-semibold;
+}
+.rich ul {
+  @apply list-disc pl-6;
+}
+.rich ol {
+  @apply list-decimal pl-6;
+}
+.rich a {
+  @apply text-primary underline;
+}
+.rich blockquote {
+  @apply border-l-4 border-outline pl-4 text-on-surface-variant;
+}
+.rich table {
+  @apply w-full border-collapse;
+}
+.rich td,
+.rich th {
+  @apply border border-outline px-3 py-1.5 align-top;
+}
+.rich th {
+  @apply bg-surface-container font-semibold;
+}
+.rich p:empty::before {
+  content: '\00a0';
+}
+
+.hl-swatch-yellow {
+  background-color: #fde047;
+}
+.hl-swatch-green {
+  background-color: #86efac;
+}
+.hl-swatch-blue {
+  background-color: #93c5fd;
+}
+.hl-swatch-pink {
+  background-color: #f9a8d4;
+}
+
+/* Ученику нельзя выделять и копировать текст тетради (поля ввода работают как обычно) */
+.student-guard {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.student-guard :is(input, textarea) {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.rich img {
+  display: inline-block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.5rem;
+  vertical-align: middle;
+}
+.insert-block-area {
+  @apply flex min-h-9 w-full items-center justify-center gap-2 rounded-md border border-dashed border-outline bg-surface-container-low/60 px-3 py-1.5 text-xs text-on-surface-variant transition-opacity;
+  opacity:0;pointer-events:none;
+}
+.insert-block-area.is-visible,.insert-block-area:focus,[data-insert-gap]:hover .insert-block-area:not(:disabled) {opacity:1;pointer-events:auto;}
+.insert-block-area:disabled {opacity:0;pointer-events:none;}
+.insert-block-area.is-moving { @apply border-primary text-primary; }
+.rich img.ProseMirror-selectednode {
+  outline: 3px solid var(--md-primary);
+}
+.theory-image {display:inline-block;position:relative;max-inline-size:100%;box-sizing:border-box;vertical-align:middle;line-height:0;}
+.rich .theory-image>img {display:block;width:100%;max-inline-size:100%;height:auto;}
+.theory-image.is-selected {outline:2px solid var(--md-primary);outline-offset:2px;border-radius:.5rem;}
+.image-resize-handle {display:none;position:absolute;bottom:0;z-index:2;width:44px;height:44px;touch-action:none;line-height:1;background:transparent;}
+.theory-image.is-selected .image-resize-handle {display:block;}
+.theory-image.is-selected[data-image-align=left] .image-resize-left,
+.theory-image.is-selected[data-image-align=right] .image-resize-right {display:none;}
+.image-resize-handle::after {content:'';position:absolute;bottom:3px;width:12px;height:12px;border:2px solid var(--md-primary);border-radius:4px;background:var(--control-bg);}
+.image-resize-left {left:0;cursor:nesw-resize;}
+.image-resize-left::after {left:3px;}
+.image-resize-right {right:0;cursor:nwse-resize;}
+.image-resize-right::after {right:3px;}
+.image-resize-handle:focus-visible {outline:2px solid var(--md-primary);outline-offset:-2px;border-radius:.5rem;}
+
+@layer components {
+  .tool-button { @apply state-layer inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center gap-1 rounded-full px-2 text-label-large text-on-surface-variant disabled:text-on-surface/38; }
+  .tool-button.on, .tool-button[aria-pressed=true], .tool-button[data-state=open] { @apply bg-secondary-container text-on-secondary-container; }
+  .marker-tool { @apply size-6 shrink-0 rounded-full border-4 border-transparent; }
+  .selected { @apply outline-2 outline-offset-2 outline-primary; }
+  .mode-tab { @apply state-layer inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-sm px-3 text-label-large font-medium text-on-surface-variant; }
+  .mode-tab.active { @apply bg-secondary-container text-on-secondary-container; }
+}
+[data-scroll-surface] { overscroll-behavior: contain; }
+
+/* A long answer or compound word must not widen a narrow reading pane. */
+.exercise [data-g] { white-space: normal; overflow-wrap: anywhere; }
+/* Слово с пропусками и знаком после него переносится на новую строку целиком, а не рвётся посередине;
+   ломается внутри, только если само длиннее строки. */
+.exercise .word-group { display: inline-block; max-width: 100%; line-height: 1.5; vertical-align: baseline; }
+.exercise input { max-width: 100%; }
+.card { overflow-wrap: anywhere; }
+.rich table { max-width: 100%; table-layout: fixed; }
+.rich td, .rich th { overflow-wrap: anywhere; }
+
+/* Block actions have one deliberate toolbar row instead of wrapping full-size buttons. */
+.reading-block { container-type: inline-size; }
+
+@layer components {
+  .block-toolbar { @apply flex min-w-0 items-center gap-1.5; }
+  .block-action { @apply inline-flex min-h-9 min-w-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap state-layer rounded-full border border-outline-variant px-3 py-1.5 text-label-medium font-medium text-on-surface-variant disabled:cursor-not-allowed disabled:border-on-surface/12 disabled:text-on-surface/38; }
+  .block-result { @apply flex flex-wrap items-center justify-between gap-2; }
+  .block-score { @apply min-w-0 text-xs; }
+  .review-controls { @apply flex min-w-0 items-center justify-end gap-2; }
+  .review-status { @apply inline-flex min-w-0 items-center gap-1 whitespace-nowrap text-xs; }
+}
+@container (max-width: 420px) {
+  .block-action-label { display: none; }
+  .block-result { display: grid; grid-template-columns: minmax(0, 1fr); justify-content: stretch; gap: .5rem; }
+  .block-result .review-controls { justify-self: end; }
+  .block-score:empty { display: none; }
+  .block-toolbar { gap: .375rem; }
+}
+@media(max-width: 639px) {
+  .reading-block { padding: 1rem; }
+  .reading-block h2, .reading-block h3 { font-size: .9375rem; }
+}
+
+.student-identity { --student-accent:var(--student-light); }
+:root.dark .student-identity { --student-accent:var(--student-dark); }
+.student-name { color:var(--student-accent); }
+.student-border { border-color:var(--student-accent); }
+.student-active { box-shadow:0 0 0 2px var(--student-accent); }
+/* Аватар ученика: инициалы на тоне его цвета */
+.student-avatar { background-color: color-mix(in srgb, var(--student-accent) 22%, var(--md-surface-container-lowest)); color: var(--student-accent); }
+/* В редакторе «летящая» копия блока — компактная: видна шапка блока, а не вся карточка */
+.editor-drag-fallback { opacity: .95 !important; box-shadow: var(--md-elev-3); z-index: 1000; transition-property: none !important; max-height: 6rem; overflow: hidden; border-radius: var(--radius-md); background: var(--md-surface-container-high); mask-image: linear-gradient(#000 70%, transparent); }
+
+/* ---------- скроллбар ----------
+   Правило дизайна: на всём сайте одна полоса прокрутки — трека не видно, бегунок — узкая капсула бледного
+   акцентного цвета, при наведении на него ярче и шире. Вне слоёв, чтобы ни один компонент её не переопределил.
+   Chromium и Safari — через ::-webkit-scrollbar (только там подсвечивается сам бегунок); стандартные
+   scrollbar-color / scrollbar-width — только для Firefox, иначе новый Chrome отключает ::-webkit-scrollbar. */
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-track, *::-webkit-scrollbar-corner { background: transparent; }
+*::-webkit-scrollbar-thumb {
+  border: 3px solid transparent; border-radius: 999px; background-clip: padding-box;
+  background-color: color-mix(in srgb, var(--md-primary) 35%, transparent);
+  min-height: 32px; min-width: 32px;
+}
+*::-webkit-scrollbar-thumb:hover { border-width: 2px; background-color: color-mix(in srgb, var(--md-primary) 70%, transparent); }
+*::-webkit-scrollbar-thumb:active { border-width: 2px; background-color: color-mix(in srgb, var(--md-primary) 85%, transparent); }
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--md-primary) 35%, transparent) transparent; }
+  *:hover { scrollbar-color: color-mix(in srgb, var(--md-primary) 70%, transparent) transparent; }
+}

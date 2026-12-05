@@ -1,0 +1,19 @@
+<!-- Пока загружается сайт: крупный бледный индикатор цвета акцента (как UiSpinner). Цвет и фон ставит boot-скрипт в <head>. -->
+<div id="site-loading" role="status" aria-label="Загрузка">
+  <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" fill="none" stroke-width="4" stroke-linecap="round" /></svg>
+</div>
+<style>
+  #site-loading { position: fixed; inset: 0; display: grid; place-items: center; background: var(--boot-bg, #fcf8ff); }
+  #site-loading svg { width: 64px; height: 64px; opacity: .35; animation: site-loading-rotate 1.4s linear infinite; }
+  #site-loading circle { stroke: var(--boot-primary, #3525cd); stroke-dasharray: 1 126; animation: site-loading-arc 1.4s cubic-bezier(.4, 0, .2, 1) infinite; }
+  @keyframes site-loading-rotate { to { transform: rotate(360deg); } }
+  @keyframes site-loading-arc {
+    0% { stroke-dasharray: 1 126; stroke-dashoffset: 0; }
+    50% { stroke-dasharray: 90 126; stroke-dashoffset: -20; }
+    100% { stroke-dasharray: 90 126; stroke-dashoffset: -125; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #site-loading svg { animation: none; }
+    #site-loading circle { stroke-dasharray: 60 126; animation: none; }
+  }
+</style>
