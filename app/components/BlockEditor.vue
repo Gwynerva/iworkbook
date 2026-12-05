@@ -4,47 +4,40 @@ import type { Block } from '#shared/types'
 import { blockUi } from '~/blocks/registry'
 
 const block = defineModel<Block>({ required: true })
-defineProps<{ workbookId?: string; exportIds?: string[]; collapsed?: boolean; maxSectionLevel?: number; sectionCode?: string
+defineProps<{ change?: 'new' | 'changed'; workbookId?: string; exportIds?: string[]; collapsed?: boolean; maxSectionLevel?: number; sectionCode?: string
   sectionSize?: number
   /** Блок свёрнут в одну строку (у раздела своё сворачивание — collapsed) */
   compact?: boolean
   /** Другие тетради, в которые блок можно продублировать */
   notebooks?: { id: string; title: string }[] }>()
-const emit = defineEmits<{ duplicate: []; duplicateTo: [workbookId: string]; remove: []; toggle: []; compact: []; activate: [] }>()
+const emit = defineEmits<{ duplicate: []; duplicateTo: [workbookId: string]; remove: []; toggle: []; compact: [] }>()
 /** Предпросмотр: вместо полей редактора блок показан так, как его видит ученик */
 const preview = ref(false)
-let headerPress:{x:number;y:number}|undefined
-function headerDown(e:PointerEvent){headerPress=!(e.target as Element).closest('button,input,select,textarea,summary,a,label')?{x:e.clientX,y:e.clientY}:undefined}
-function headerMove(e:PointerEvent){if(headerPress&&Math.hypot(e.clientX-headerPress.x,e.clientY-headerPress.y)>5)headerPress=undefined}
-function headerUp(e:PointerEvent){if(headerPress&&Math.hypot(e.clientX-headerPress.x,e.clientY-headerPress.y)<=5)emit('activate');headerPress=undefined}
-
 const editor = computed(() => blockUi(block.value.type).editor)
 </script>
 
 <template>
   <!-- Карточка блока: grip прижат к левому краю, содержимое — с отступом 16px -->
-  <article class="rounded-md border border-outline-variant shadow-elev-1" :class="block.type === 'section' ? 'bg-surface-container' : 'bg-surface-container-lowest'">
-    <BlockHeader data-block-header :type="block.type" :code="sectionCode" :collapsed="collapsed" :section-size="sectionSize" class="pl-0" :class="{ 'mb-1': block.type !== 'section' && !compact }" @toggle="emit('toggle')" @pointerdown="headerDown" @pointermove="headerMove" @pointerup="headerUp" @pointercancel="headerPress=undefined">
+  <article :class="block.type === 'section' ? 'rounded-md' : 'learning-block'">
+    <BlockHeader :change="change" data-block-header :type="block.type" :level="sectionLevel(block)" :code="sectionCode" :collapsed="collapsed" :section-size="sectionSize" class="pl-0" :class="{ 'mb-1': block.type !== 'section' && !compact }" @toggle="emit('toggle')">
       <template #grip><slot name="grip"/></template>
       <template #compact>
         <button
           type="button"
-          class="icon-btn transition-transform"
-          :class="{ '-rotate-90': compact }"
+          class="row-control"
           :title="compact ? 'Развернуть блок' : 'Свернуть блок'"
           :aria-label="compact ? 'Развернуть блок' : 'Свернуть блок'"
           :aria-expanded="!compact"
           @click="emit('compact')"
         >
-          <MaterialIcon name="expand" class="!size-5" />
+          <MaterialIcon name="expand" class="row-chevron" :class="{ '-rotate-90': compact }" />
         </button>
       </template>
       <template #selection><slot name="selection"/></template>
       <template #title>
         <input
           :value="block.title"
-          class="h-10 min-w-0 flex-1 basis-40 rounded-xs border border-transparent bg-transparent px-2 text-on-surface outline-none hover:border-outline-variant focus:border-primary"
-          :class="block.type === 'section' ? 'text-title-large' : 'text-title-medium font-medium'"
+          class="h-10 min-w-0 flex-1 rounded-xs border border-transparent bg-transparent px-1 text-on-surface outline-none hover:border-outline-variant focus:border-primary"
           :placeholder="block.type === 'section' ? 'Название раздела' : 'Заголовок блока'"
           @input="block = { ...block, title: ($event.target as HTMLInputElement).value }"
         />

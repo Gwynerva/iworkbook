@@ -10,7 +10,7 @@ import { blockTitle, sectionLevel } from '#shared/blocks/registry'
 import type { Block, BlockType, CopyBlock } from '#shared/types'
 import { blockNumbers } from '#shared/sections'
 import { count, WORDS } from '#shared/plural'
-import { fromBlock } from '#shared/search'
+import { fromBlock, type SearchDoc } from '#shared/search'
 import type { WorkbookData } from './WorkbookZone.vue'
 
 interface CopyData { id: string; alias: string; title: string; version: number; blocks: CopyBlock[]; withData: string[] }
@@ -89,39 +89,35 @@ function change(b: CopyBlock): 'new' | 'changed' | undefined {
   const before = savedKeys.value.get(b.id)
   return before === undefined ? 'new' : before !== blockKey(b) ? 'changed' : undefined
 }
-const CHANGE_BAR = { new: 'border-l-4 !border-l-success', changed: 'border-l-4 !border-l-warning' }
 /** Место блока, которого сейчас нет в тетради: сразу за ближайшим уцелевшим предшественником из сохранённого порядка */
-function formerPlace(id: string) {
-  const order = editor.saved.value.blocks
-  for (let i = order.findIndex((b) => b.id === id) - 1; i >= 0; i--) {
-    const at = blocks.value.findIndex((b) => b.id === order[i]!.id)
-    if (at >= 0) return at + 1
-  }
-  return 0
-}
-/** Удалённые блоки по местам: индекс блока, перед которым их показать */
+const indices = computed(() => new Map(blocks.value.map((block, index) => [block.id, index])))
 const removedAt = computed(() => {
-  const present = new Set(blocks.value.map((b) => b.id)), places = new Map<number, CopyBlock[]>()
-  for (const b of editor.saved.value.blocks) {
-    if (present.has(b.id)) continue
-    const at = formerPlace(b.id)
-    places.set(at, [...(places.get(at) ?? []), b])
+  const places = new Map<number, CopyBlock[]>()
+  let next = 0
+  for (const block of editor.saved.value.blocks) {
+    const index = indices.value.get(block.id)
+    if (index !== undefined) {
+      next = index + 1
+      continue
+    }
+    const group = places.get(next)
+    if (group) group.push(block)
+    else places.set(next, [block])
   }
   return places
 })
-function restore(block: CopyBlock) {
-  blocks.value.splice(formerPlace(block.id), 0, JSON.parse(JSON.stringify(block)))
+function restore(block: CopyBlock, index: number) {
+  blocks.value.splice(index, 0, JSON.parse(JSON.stringify(block)))
 }
 
-/** В копии мастер-блоки и прежние версии только показываются */
-function locked(b: CopyBlock) { return !!copyId && (!b.own || b.own.kind === 'old') }
-/** Двигать в копии можно только собственные блоки: мастер-порядок общий для всех учеников */
-function movable(b: CopyBlock) { return !copyId || !!b.own }
 function personal<B extends Block>(block: B): B & CopyBlock { return copyId ? { ...block, own: { kind: 'personal', n: nextOwnNumber(blocks.value, 'personal') } } : block }
 
 // ---------- блоки ----------
 
-const addAt = ref<number | null>(null)
+const insertion = shallowRef<{ before: string | null; anchor: HTMLButtonElement } | null>(null)
+function openPicker(before: string | null, anchor: HTMLButtonElement) {
+  insertion.value = insertion.value?.anchor === anchor ? null : { before, anchor }
+}
 
 // ---------- разделы ----------
 
@@ -140,12 +136,26 @@ const sectionById = computed(() => new Map(sections.value.map((s) => [s.id, s]))
 const byId = computed(() => new Map(blocks.value.map((b) => [b.id, b])))
 function titleOf(blockId: string) { const b = byId.value.get(blockId); return b ? blockTitle(b) : 'Блок' }
 /** Поиск в оглавлении редактора: по текущим правкам, вместе с номерами */
-const searchIndex = computed(() => blocks.value.map((b) => fromBlock(b, numbers.value.get(b.id))))
-function maxLevel(i: number) {
-  if (blocks.value[i]?.own) return 3
-  const previous = blocks.value.slice(0, i).findLast((b) => b.type === 'section' && !b.own)
-  return Math.min(3, (previous ? sectionLevel(previous) : 0) + 1)
-}
+const searchDocs = new WeakMap<CopyBlock, SearchDoc>()
+const searchIndex = computed(() => blocks.value.map(block => {
+  const raw = toRaw(block)
+  const code = numbers.value.get(block.id)
+  let entry = searchDocs.get(raw)
+  if (!entry) entry = fromBlock(raw, code)
+  else if (entry.code !== code) entry = { ...entry, code }
+  searchDocs.set(raw, entry)
+  return entry
+}))
+const maxLevels = computed(() => {
+  const levels = new Map<string, number>()
+  let previous = 0
+  for (const block of blocks.value) {
+    if (block.type !== 'section') continue
+    levels.set(block.id, block.own ? 3 : Math.min(3, previous + 1))
+    if (!block.own) previous = sectionLevel(block)
+  }
+  return levels
+})
 // Мастер-раздел не может быть глубже предыдущего более чем на уровень
 watch(() => blocks.value.map((b) => (b.own ? '' : sectionLevel(b))).join(), () => {
   let level = 0
@@ -157,7 +167,7 @@ watch(() => blocks.value.map((b) => (b.own ? '' : sectionLevel(b))).join(), () =
   })
 })
 
-const selected = ref<string[]>([])
+const selected = reactive(new Set<string>())
 function applyMove(source:string,drop:BlockDrop){const next=moveBlock(blocks.value,source,drop);if(!next)return false;blocks.value=next;announcement.value=`Блок «${titleOf(source)}» перемещён. ${dropLabel(drop,titleOf)}`;return true}
 // ---------- дублирование в другую тетрадь ----------
 // Блоки дописываются в конец выбранной тетради сразу, без «Сохранить»: это правка другой тетради, не этой.
@@ -168,61 +178,79 @@ onMounted(async () => {
   notebooks.value = all.filter((w) => w.id !== id).map((w) => ({ id: w.id, title: w.title }))
 })
 async function duplicateTo(target: string, ids: string[]) {
-  const list = blocks.value.filter((b) => ids.includes(b.id))
-  if (!list.length) return
+  const wanted = new Set(ids)
+  const list = blocks.value.filter(block => wanted.has(block.id))
+  if (!list.length) return false
   const r = await attempt(() => $fetch<{ title: string; added: number }>(`/api/workbooks/${target}/blocks`, { method: 'POST', body: { blocks: list } }))
   if (r) notify(`Скопировано в тетрадь «${r.title}»: ${count(r.added, WORDS.block)}`)
+  return !!r
 }
 async function duplicateSelectedTo(target: string) {
-  await duplicateTo(target, selected.value)
-  selected.value = []
+  const ids = [...selected]
+  if (await duplicateTo(target, ids)) {
+    for (const id of ids) selected.delete(id)
+  }
 }
 /** Блок вместе с содержимым, если это раздел */
 function withChildren(b: CopyBlock) { return b.type === 'section' ? [b.id, ...(sectionById.value.get(b.id)?.blockIds ?? [])] : [b.id] }
 
 function duplicateSelected() {
-  for (const id of selected.value) {
+  for (const id of selected) {
     const i = blocks.value.findIndex((b) => b.id === id)
     if (i >= 0) duplicate(i)
   }
-  selected.value = []
+  selected.clear()
 }
 async function removeSelected() {
-  if (!(await confirm({ title: `Удалить выбранные блоки (${selected.value.length})?`, confirmLabel: 'Удалить', danger: true }))) return
-  blocks.value = blocks.value.filter((b) => !selected.value.includes(b.id))
-  selected.value = []
+  if (!(await confirm({ title: `Удалить выбранные блоки (${selected.size})?`, confirmLabel: 'Удалить', danger: true }))) return
+  blocks.value = blocks.value.filter((b) => !selected.has(b.id))
+  selected.clear()
 }
 
-async function add(type: BlockType, index: number) {
+async function add(type: BlockType) {
+  const target = insertion.value
+  insertion.value = null
+  if (!target) return
+  const index = target.before === null ? blocks.value.length : indices.value.get(target.before)
+  if (index === undefined) return
   const block=personal(newBlock(type))
   blocks.value.splice(index, 0, block)
-  addAt.value = null
-  touched.value=block.id
   compact.open(block.id)
   await reveal(block.id)
-  rootEl.value?.querySelector<HTMLInputElement>(`#block-${CSS.escape(block.id)} input`)?.focus()
+  rootEl.value?.querySelector<HTMLInputElement>(`#block-${CSS.escape(block.id)} input[placeholder]`)?.focus()
 }
 
 function duplicate(i: number) {
   blocks.value.splice(i + 1, 0, personal({ ...(JSON.parse(JSON.stringify(blocks.value[i]!)) as CopyBlock), id: crypto.randomUUID() }))
 }
 
-async function remove(i: number) {
-  const block = blocks.value[i]
+function editBlock(block: CopyBlock) {
+  const index = indices.value.get(block.id)
+  if (index !== undefined) blocks.value[index] = block
+}
+function duplicateById(id: string) {
+  const index = indices.value.get(id)
+  if (index !== undefined) duplicate(index)
+}
+
+async function remove(id: string) {
+  const block = byId.value.get(id)
   if (!block) return
   const text = block.own?.kind === 'old' ? 'Прежняя версия будет удалена вместе с ответами ученика.'
     : copyId && withData.value.has(block.id) ? 'В блок уже внесены данные ученика: после сохранения он останется в тетради прежней версией «С».' : undefined
-  if (await confirm({ title: `Удалить блок «${blockTitle(block)}»?`, text, confirmLabel: 'Удалить', danger: true })) blocks.value = blocks.value.filter((b) => b.id !== block.id)
+  if (await confirm({ title: `Удалить блок «${blockTitle(block)}»?`, text, confirmLabel: 'Удалить', danger: true })) {
+    selected.delete(block.id)
+    blocks.value = blocks.value.filter((b) => b.id !== block.id)
+  }
 }
 
 // Перенос блоков: мышью/пальцем (SortableJS), тапом по grip с выбором места и стрелками с клавиатуры.
 // Все способы применяют одну операцию над деревом — moveBlock (раздел переносится вместе с содержимым).
 const dragSource=ref<string>(),dragDrop=ref<BlockDrop>(),announcement=ref('')
-const tapSource=ref<string>(),hovered=ref<string>(),focused=ref<string>(),touched=ref<string>()
+const tapSource=ref<string>()
 let suppressGripUntil=0
 const visibleEntries=computed(()=>blocks.value.map((block,index)=>({block,index})).filter(({block})=>!folded(block.id)))
 const gaps=computed(()=>[...visibleEntries.value.map(e=>e.index),blocks.value.length])
-function gapVisible(index:number){const at=gaps.value.indexOf(index);return [visibleEntries.value[at-1]?.block.id,visibleEntries.value[at]?.block.id].some(id=>!!id&&[hovered.value,focused.value,touched.value].includes(id))}
 function gapDrop(index:number):BlockDrop{return {id:blocks.value[index]?.id||null,placement:blocks.value[index]?'before':'inside'}}
 const dropKey=(drop:BlockDrop)=>`${drop.id??''}|${drop.placement}`
 /** Места, куда можно перенести выбранный тапом блок: считаются один раз на выбор, а не для каждой щели при каждой отрисовке */
@@ -233,13 +261,18 @@ const tapDrops=computed(()=>{
   return new Set(drops.filter(d=>moveBlock(blocks.value,source,d)).map(dropKey))
 })
 function validDrop(drop:BlockDrop){return tapDrops.value.has(dropKey(drop))}
-function tapGrip(source:string){if(dragSource.value||Date.now()<suppressGripUntil)return;addAt.value=null;keyPosition=-1;dragDrop.value=undefined;tapSource.value=tapSource.value===source?undefined:source;announcement.value=tapSource.value?'Выберите место переноса: кнопкой «Переместить сюда» или стрелками и Enter. Escape — отмена.':'Перенос отменён'}
-async function finishMove(source:string){await reveal(source,false);await nextTick();flashBlock(rootEl.value,source);rootEl.value?.querySelector<HTMLElement>(`[data-block-grip="${CSS.escape(source)}"]`)?.focus()}
+function tapGrip(source:string){if(dragSource.value||Date.now()<suppressGripUntil)return;insertion.value=null;keyPosition=-1;dragDrop.value=undefined;tapSource.value=tapSource.value===source?undefined:source;announcement.value=tapSource.value?'Выберите место переноса: кнопкой «Переместить сюда» или стрелками и Enter. Escape — отмена.':'Перенос отменён'}
+async function finishMove(source:string){await reveal(source,false);await nextTick();jumpToBlock(rootEl.value,source);rootEl.value?.querySelector<HTMLElement>(`[data-block-grip="${CSS.escape(source)}"]`)?.focus({preventScroll:true})}
 async function commitTap(drop:BlockDrop){const source=tapSource.value;if(!source)return;if(applyMove(source,drop)){tapSource.value=undefined;dragDrop.value=undefined;await finishMove(source)}}
-function blockFocus(id:string){focused.value=id;touched.value=undefined}
-function blockEnter(event:PointerEvent,id:string){if(event.pointerType!=='touch')hovered.value=id}
-function blockBlur(event:FocusEvent){if(!(event.currentTarget as Element).contains(event.relatedTarget as Node))focused.value=undefined}
-function dismissEditor(event:PointerEvent){if(!rootEl.value?.contains(event.target as Node)){tapSource.value=undefined;dragDrop.value=undefined;addAt.value=null;touched.value=undefined}else if(!(event.target as Element).closest('[data-insert-gap]'))addAt.value=null}
+let touchedRow: HTMLElement | null = null
+function touchInsertionRow(event: PointerEvent) {
+  const target = event.target as Element
+  if (target.closest('[data-block-picker], [data-insert-gap]')) return
+  touchedRow?.removeAttribute('data-touched')
+  touchedRow = event.pointerType === 'touch' && rootEl.value?.contains(target) ? target.closest('[data-editor-block]') : null
+  touchedRow?.setAttribute('data-touched', '')
+}
+function dismissEditor(event:PointerEvent){touchInsertionRow(event);if((event.target as Element).closest("[data-block-picker]"))return;if(!rootEl.value?.contains(event.target as Node)){tapSource.value=undefined;dragDrop.value=undefined;insertion.value=null}else if(!(event.target as Element).closest('[data-insert-gap]'))insertion.value=null}
 function escapeEditor(event:KeyboardEvent){
   if(event.key!=='Escape')return
   if(dragSource.value){dragCancelled=true;return}
@@ -250,8 +283,6 @@ function escapeEditor(event:KeyboardEvent){
 onMounted(()=>{document.addEventListener('pointerdown',dismissEditor);document.addEventListener('keydown',escapeEditor,true)})
 onBeforeUnmount(()=>{document.removeEventListener('pointerdown',dismissEditor);document.removeEventListener('keydown',escapeEditor,true)})
 const draggedIds=computed(()=>new Set(dragSource.value?blockRange(blocks.value,dragSource.value).map(b=>b.id):[]))
-/** Ручка переноса блока: одна и та же у мастер-блока, личного и заблокированного */
-function grip(b:CopyBlock){return {label:`Перенести блок: ${blockTitle(b)}`,'data-block-grip':b.id,'aria-describedby':'block-drag-instructions','aria-pressed':tapSource.value===b.id||dragSource.value===b.id,onClick:(e:MouseEvent)=>{e.stopPropagation();tapGrip(b.id)},onKeydown:(e:KeyboardEvent)=>gripKey(e,b.id)}}
 function choices(source:string){const drops:BlockDrop[]=[];for(const b of blocks.value){if(folded(b.id))continue;for(const placement of ['before',...(b.type==='section'?['inside']:[]),'after'] as BlockDrop['placement'][]){const drop={id:b.id,placement};if(moveBlock(blocks.value,source,drop))drops.push(drop)}}drops.push({id:null,placement:'inside'});return drops}
 
 // Клавиатура: grip выбран (Enter/пробел) → стрелки перебирают места → Enter применяет
@@ -295,7 +326,7 @@ useSortable(blockList,{
   handle:'[data-block-grip]',
   fallbackClass:'editor-drag-fallback',
   onStart(evt:SortableEvent){
-    tapSource.value=undefined;addAt.value=null;dragCancelled=false;suppressGripUntil=Date.now()+500
+    tapSource.value=undefined;insertion.value=null;dragCancelled=false;suppressGripUntil=Date.now()+500
     dragSource.value=evt.item.dataset.editorBlock;dragDrop.value=undefined
     announcement.value=`Перенос блока «${titleOf(dragSource.value!)}»`
     document.addEventListener('pointermove',trackInside)
@@ -351,40 +382,27 @@ async function deleteWorkbook() {
     <div class="mx-auto max-w-5xl py-3" :style="{ zoom: (scale ?? 100) / 100 }" :inert="saving">
     <div>
     <!-- блоки -->
-    <div v-if="selected.length && !copyId" class="mb-4 flex flex-wrap items-center gap-2 rounded-md bg-secondary-container py-2 pr-2 pl-4 text-on-secondary-container">
-      <span class="mr-auto text-label-large font-medium">Выбрано: {{ selected.length }}</span>
-      <UiMenu v-if="notebooks.length" label="Дублировать выбранные блоки">
-        <template #trigger><button class="btn-text btn-sm">Дублировать</button></template>
-        <UiMenuItem icon="duplicate" @select="duplicateSelected">В эту тетрадь</UiMenuItem>
-        <p class="px-4 pt-2 pb-1 text-label-medium text-on-surface-variant">В другую тетрадь</p>
-        <UiMenuItem v-for="n in notebooks" :key="n.id" icon="book" @select="duplicateSelectedTo(n.id)">{{ n.title }}</UiMenuItem>
-      </UiMenu>
-      <button v-else class="btn-text btn-sm" @click="duplicateSelected">Дублировать</button>
-      <ExportMenu :workbook-id="id" :block-ids="selected" />
-      <button class="btn-text btn-sm !text-error" @click="removeSelected">Удалить</button>
-      <button class="btn-text btn-sm" @click="selected = []">Снять выбор</button>
-    </div>
+    <BlockSelectionTools v-if="!copyId" :selected="selected" :workbook-id="id" :notebooks="notebooks"
+      @duplicate="duplicateSelected" @duplicate-to="duplicateSelectedTo" @remove="removeSelected" />
     <p id="block-drag-instructions" class="sr-only">За ручку можно перетащить блок или нажать её и выбрать место переноса. С клавиатуры: Enter или пробел — захват, стрелки — место, Enter — подтверждение, Escape — отмена.</p><p class="sr-only" aria-live="polite" aria-atomic="true">{{announcement}}</p>
-    <div ref="blockList">
+    <div ref="blockList" class="learning-layout editor-blocks">
       <template v-for="{block:b,index:i} in visibleEntries" :key="b.id">
-      <RemovedBlock v-for="r in removedAt.get(i)" :key="r.id" :block="r" @restore="restore(r)" />
-      <BlockInsertion :index="i" :visible="tapSource?validDrop(gapDrop(i)):!dragSource&&gapVisible(i)" :open="addAt===i" :moving="!!tapSource" :disabled="!!dragSource||!!tapSource&&!validDrop(gapDrop(i))" @open="addAt=i" @cancel="addAt=null" @add="type=>add(type,i)" @move="commitTap(gapDrop(i))"/>
-      <DraggableBlock :id="b.id" :source="tapSource===b.id" :hidden-child="draggedIds.has(b.id)&&b.id!==dragSource" :line="dragDrop?.id===b.id&&(tapSource||dragDrop.placement==='inside')?dragDrop.placement:undefined" @pointerenter="blockEnter($event,b.id)" @pointerleave="hovered=undefined" @focusin="blockFocus(b.id)" @focusout="blockBlur">
-        <template #default>
-        <LockedBlock v-if="locked(b)" :id="`block-${b.id}`" :block="b" class="scroll-mt-4" :class="CHANGE_BAR[change(b)!]" :data-section-head="b.type==='section'?b.id:undefined" :collapsed="b.type==='section'&&isCollapsed(b.id)" :code="numbers.get(b.id)" :section-size="sectionById.get(b.id)?.blockIds.length" @toggle="toggle(b.id)" @duplicate="duplicate(i)" @remove="remove(i)">
-          <template v-if="movable(b)" #grip><DragHandle v-bind="grip(b)"/></template>
-        </LockedBlock>
-        <BlockEditor v-else :id="`block-${b.id}`" v-model="blocks[i]!" class="scroll-mt-4" :class="CHANGE_BAR[change(b)!]" :data-change="change(b)" :data-section-head="b.type==='section'?b.id:undefined" :collapsed="b.type==='section'&&isCollapsed(b.id)" :section-code="numbers.get(b.id)" :max-section-level="maxLevel(i)" :section-size="sectionById.get(b.id)?.blockIds.length" :export-ids="withChildren(b)" :workbook-id="copyId?undefined:id" :compact="b.type!=='section'&&compact.isCompact(b.id)" :notebooks="notebooks" @toggle="toggle(b.id)" @compact="compact.toggle(b.id)" @activate="touched=b.id" @duplicate="duplicate(i)" @duplicate-to="target=>duplicateTo(target,withChildren(b))" @remove="remove(i)">
-          <template #selection><label v-if="b.type!=='section'&&!copyId" class="state-layer inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-on-surface-variant"><input v-model="selected" type="checkbox" :value="b.id" :aria-label="`Выбрать блок ${numbers.get(b.id)||''}`"/></label></template>
-          <template #grip><DragHandle v-bind="grip(b)"/></template>
-        </BlockEditor>
-        <button v-if="b.type==='section'&&validDrop({id:b.id,placement:'inside'})" type="button" class="insert-block-area is-visible my-2" @click="commitTap({id:b.id,placement:'inside'})"><MaterialIcon name="move"/>Внутрь раздела</button>
-        </template>
-      </DraggableBlock>
+      <RemovedBlock v-for="r in removedAt.get(i)" :key="r.id" :block="r" @restore="restore(r,i)" />
+      <BlockInsertion :index="i" :open="insertion?.before===b.id" :moving="!!tapSource" :disabled="!!dragSource||!!tapSource&&!validDrop(gapDrop(i))" @open="openPicker(b.id,$event)" @move="commitTap(gapDrop(i))"/>
+      <WorkbookEditorRow :block="b" :workbook-id="copyId ? undefined : id" :selected="selected" :notebooks="notebooks"
+        :code="numbers.get(b.id)" :change="change(b)" :max-section-level="maxLevels.get(b.id)"
+        :children="sectionById.get(b.id)?.blockIds" :collapsed="b.type==='section' && isCollapsed(b.id)"
+        :compact="b.type!=='section' && compact.isCompact(b.id)" :source="tapSource===b.id" :dragged="dragSource===b.id"
+        :hidden-child="draggedIds.has(b.id) && b.id!==dragSource" :inside="b.type==='section' && validDrop({id:b.id,placement:'inside'})"
+        :line="dragDrop?.id===b.id && (tapSource || dragDrop.placement==='inside') ? dragDrop.placement : undefined"
+        @edit="editBlock" @toggle="toggle(b.id)" @compact="compact.toggle(b.id)" @duplicate="duplicateById(b.id)"
+        @duplicate-to="target=>duplicateTo(target,withChildren(b))" @remove="remove(b.id)"
+        @grip="tapGrip(b.id)" @grip-key="gripKey($event,b.id)" @move-inside="commitTap({id:b.id,placement:'inside'})" />
       </template>
-      <RemovedBlock v-for="r in removedAt.get(blocks.length)" :key="r.id" :block="r" @restore="restore(r)" />
-      <BlockInsertion :index="blocks.length" :visible="tapSource?validDrop(gapDrop(blocks.length)):!dragSource&&gapVisible(blocks.length)" :open="addAt===blocks.length" :moving="!!tapSource" :disabled="!!dragSource||!!tapSource&&!validDrop(gapDrop(blocks.length))" :empty="!blocks.length" @open="addAt=blocks.length" @cancel="addAt=null" @add="type=>add(type,blocks.length)" @move="commitTap(gapDrop(blocks.length))"/>
+      <RemovedBlock v-for="r in removedAt.get(blocks.length)" :key="r.id" :block="r" @restore="restore(r,blocks.length)" />
+      <BlockInsertion :index="blocks.length" :open="insertion?.before===null" :moving="!!tapSource" :disabled="!!dragSource||!!tapSource&&!validDrop(gapDrop(blocks.length))" :empty="!blocks.length" @open="openPicker(null,$event)" @move="commitTap(gapDrop(blocks.length))"/>
     </div>
+    <BlockTypePicker v-if="insertion" :key="insertion.before ?? 'end'" :anchor="insertion.anchor" @cancel="insertion=null" @add="add" />
 
     </div>
     </div>

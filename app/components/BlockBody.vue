@@ -8,13 +8,14 @@ const emit = defineEmits<{
   answer: [key: string, value: unknown]
   highlight: [from: number, to: number, color: string | null]
 }>()
+const highlight = (f: number,t: number,c: string | null) => emit('highlight',f,t,c)
 const done = computed(() => !!props.state?.done)
 </script>
 
 <template>
   <div v-if="block.sample || block.instruction" class="mb-3 space-y-2 text-body-medium">
-    <p v-if="block.sample"><strong>Образец:</strong> {{ block.sample }}</p>
-    <p v-if="block.instruction" class="rounded-md bg-secondary-container px-4 py-3 whitespace-pre-wrap text-on-secondary-container">{{ block.instruction }}</p>
+    <p v-if="block.sample"><strong>Образец:</strong> <ExerciseText v-if="block.doc" :doc="block.doc" field="sample" :highlights="state?.highlights" :highlighter="teacher || !done ? highlighter : null" @highlight="highlight" /><template v-else>{{ block.sample }}</template></p>
+    <p v-if="block.instruction" class="rounded-md bg-secondary-container px-4 py-3 whitespace-pre-wrap text-on-secondary-container"><ExerciseText v-if="block.doc" :doc="block.doc" field="instruction" :highlights="state?.highlights" :highlighter="teacher || !done ? highlighter : null" @highlight="highlight" /><template v-else>{{ block.instruction }}</template></p>
   </div>
   <BlockContent
     :block="block" :state="state" :interactive="!done" :highlighter="teacher || !done ? highlighter : null"

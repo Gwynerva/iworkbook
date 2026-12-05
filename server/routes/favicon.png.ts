@@ -6,21 +6,31 @@ import { ICONS } from '../../app/utils/icons.generated'
 // Без иконки (или если её файл пропал либо не читается) отдаётся значок Material «auto_stories» в цветах темы.
 const FALLBACK = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="6" fill="#4f46e5"/><g transform="translate(4 4) scale(.6667)" color="#fff" fill="#fff">${ICONS.site}</g></svg>`
 
-let cache: { id: string; png: Buffer } | undefined
+const cache = new Map<string, Buffer>()
 
-async function render(id: string): Promise<Buffer> {
-  if (id) {
-    try { return await sharp(await readFile(filePath(id))).resize(64, 64, { fit: 'cover' }).png().toBuffer() }
-    catch (error) { console.error('[favicon]', error) }
+async function render(id: string) {
+  const saved = cache.get(id)
+  if (saved) return saved
+  try {
+    const image = id ? await readFile(filePath(id)) : Buffer.from(FALLBACK)
+    const png = await sharp(image).resize(64, 64, { fit: 'cover' }).png().toBuffer()
+    if (cache.size >= 32) cache.delete(cache.keys().next().value!)
+    cache.set(id, png)
+    return png
+  } catch (error) {
+    if (!id) throw error
+    console.error('[favicon]', error)
   }
-  return sharp(Buffer.from(FALLBACK)).resize(64, 64).png().toBuffer()
 }
 
 export default defineEventHandler(async (event) => {
   setResponseHeader(event, 'Cache-Control', 'no-cache')
-  const icon = siteIconId()
-  const id = icon && iconUrl(icon) ? icon : ''
-  if (cache?.id !== id) cache = { id, png: await render(id) }
   setResponseHeader(event, 'Content-Type', 'image/png')
-  return cache.png
+  const requested = getQuery(event).icon
+  if (typeof requested === 'string' && useDb().prepare('SELECT 1 FROM workbooks WHERE icon_file_id = ? LIMIT 1').get(requested) && isImageFile(requested)) {
+    const png = await render(requested)
+    if (png) return png
+  }
+  const site = siteIconId()
+  return (site && isImageFile(site) ? await render(site) : undefined) ?? await render('')
 })

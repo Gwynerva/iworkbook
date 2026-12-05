@@ -68,12 +68,7 @@ export function useSections<B extends StructureBlock>(
 
   async function go(id: string) {
     await reveal(id)
-    const el=root.value?.querySelector<HTMLElement>(`#block-${CSS.escape(id)}, #${CSS.escape(id)}`)
-    const scroller=el?.closest<HTMLElement>('[data-scroll-surface]')
-    // Переход мгновенный: это навигация, а не анимация. Заголовок раздела встаёт сразу под липкой шапкой.
-    const header=scroller?.querySelector<HTMLElement>('[data-presence-occlusion]')?.offsetHeight??0
-    if(el&&scroller)scroller.scrollBy({top:el.getBoundingClientRect().top-scroller.getBoundingClientRect().top-header-8,behavior:'instant'})
-    else el?.scrollIntoView({behavior:'instant',block:'start'})
+    jumpToBlock(root.value, id)
   }
 
   // Текущий раздел — последний, чей заголовок уже прокручен к верху экрана (или панели).

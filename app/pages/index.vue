@@ -16,6 +16,7 @@ interface StudentItem extends StudentSummary {
 }
 
 const { status, refresh: refreshAuth, logout } = useAuth()
+useHead({ title: () => pageTitle('Кабинет учителя', status.value?.teacherName) })
 const [{ data: workbooks, refresh: refreshWorkbooks }, { data: students }] = await Promise.all([
   useFetch<WorkbookItem[]>('/api/workbooks', { default: () => [] }),
   useFetch<StudentItem[]>('/api/students', { default: () => [] }),

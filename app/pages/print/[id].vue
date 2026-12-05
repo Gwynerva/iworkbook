@@ -13,11 +13,12 @@ const only = new Set(typeof route.query.blocks === 'string' ? route.query.blocks
 const orientation = route.query.orientation === 'landscape' ? 'landscape' : 'portrait'
 const margin = Math.max(0.5, Math.min(5, Number(route.query.margin) || 2))
 
-const { data } = await useFetch<{ title: string; blocks: Block[] }>(`/api/workbooks/${route.params.id}`)
+const { data } = await useFetch<{ title: string; iconUrl?: string | null; blocks: Block[] }>(`/api/workbooks/${route.params.id}`)
+useWorkbookFavicon(() => data.value?.iconUrl)
 const numbers = computed(() => blockNumbers(data.value?.blocks ?? []))
 const blocks = computed(() => (data.value?.blocks ?? []).filter((b) => only.has(b.id)))
 
-useHead({ title: () => `${data.value?.title ?? ''}${withAnswers ? ' — ответы' : ''}` })
+useHead({ title: () => pageTitle(withAnswers ? 'Печать с ответами' : 'Печать', data.value?.title) })
 
 useHead({ style: [{ innerHTML: `@page { size: A4 ${orientation}; margin: ${margin}cm; }` }] })
 

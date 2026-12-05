@@ -24,7 +24,7 @@ const SIZE = { lg: 'input', md: 'input-md', sm: 'input-sm' }
     <SelectTrigger v-bind="$attrs" class="select-trigger" :class="SIZE[size]" :aria-label="label" :title="label">
       <MaterialIcon v-if="icon" :name="icon" class="shrink-0 text-on-surface-variant" />
       <span class="min-w-0 flex-1 truncate"><SelectValue /></span>
-      <MaterialIcon name="expand" class="shrink-0 text-on-surface-variant" />
+      <MaterialIcon name="expand" class="row-chevron text-on-surface-variant" />
     </SelectTrigger>
     <SelectPortal>
       <SelectContent position="popper" :side-offset="4" :collision-padding="8" class="menu-surface ui-pop z-popover max-h-(--reka-select-content-available-height) min-w-(--reka-select-trigger-width) max-w-[calc(100vw-1rem)]">

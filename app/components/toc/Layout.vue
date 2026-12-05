@@ -25,6 +25,8 @@ const emit = defineEmits<{ go: [id: string]; open: [id: string] }>()
 
 const host = inject<Ref<HTMLElement | undefined> | undefined>('tocHost', undefined)
 const root = ref<HTMLElement>()
+const trigger = ref<HTMLButtonElement>()
+const title = ref<HTMLElement>()
 const open = ref(false)
 /** Текст поиска общий для колонки и выдвижной панели: при смене режима он не теряется */
 const query = ref('')
@@ -86,7 +88,7 @@ function escape(e: KeyboardEvent) {
     <template v-if="enabled && mode === 'fab'">
       <Teleport :to="host" :disabled="!host">
         <button
-          v-show="!open" type="button"
+          ref="trigger" v-show="!open" type="button"
           class="state-layer bottom-4 left-4 inline-flex size-14 items-center justify-center rounded-full bg-primary-container text-on-primary-container shadow-elev-3"
           :class="host ? 'absolute z-30' : 'fixed z-sticky'"
           title="Оглавление и поиск" aria-label="Оглавление и поиск" aria-haspopup="dialog" @click="open = true"
@@ -98,10 +100,12 @@ function escape(e: KeyboardEvent) {
           <DialogContent
             class="toc-panel ui-slide-start inset-y-0 left-0 w-[min(20rem,88%)] shadow-elev-3 outline-none"
             :class="host ? 'absolute z-30' : 'fixed z-dialog'" :aria-describedby="undefined"
+            @open-auto-focus.prevent="title?.focus({ preventScroll: true })"
+            @close-auto-focus.prevent="trigger?.focus({ preventScroll: true })"
             @escape-key-down="escape"
           >
             <TocList v-model:query="query" :items="items" :active="active" :search="search" @go="pick" @open="found">
-              <template #title><DialogTitle as="span">Оглавление</DialogTitle></template>
+              <template #title><DialogTitle as-child><span ref="title" tabindex="-1">Оглавление</span></DialogTitle></template>
               <template #actions><DialogClose class="icon-btn" title="Закрыть" aria-label="Закрыть оглавление"><MaterialIcon name="close" /></DialogClose></template>
             </TocList>
           </DialogContent>

@@ -30,7 +30,6 @@ export function useBlockFolding<B extends StructureBlock>(options: {
   async function openBlock(id: string) {
     compact.open(id)
     await sections.go(id)
-    flashBlock(options.root.value, id)
   }
   const navItems = computed(() => sections.sections.value.map((s) => ({
     id: s.id, code: options.code(s.id), title: s.title || 'Раздел', level: s.level, note: options.note(s), muted: options.muted?.(s.id),

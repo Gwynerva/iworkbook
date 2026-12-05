@@ -1,26 +1,30 @@
 <script setup lang="ts">
 // Шапка карточки блока в редакторе (BlockEditor) и в редакторе копии (LockedBlock): ручка, сворачивание раздела,
-// «номер · тип» и число блоков свёрнутого раздела. Заголовок, выбор, сворачивание блока и действия — в слотах.
+// номер и число блоков свёрнутого раздела. Заголовок, выбор, сворачивание блока и действия — в слотах.
 import { count, WORDS } from '#shared/plural'
-import { BLOCK_LABELS, type BlockType } from '#shared/types'
+import type { BlockType } from '#shared/types'
 
-defineProps<{ type: BlockType; code?: string; collapsed?: boolean; sectionSize?: number; muted?: boolean }>()
+defineProps<{ change?: 'new' | 'changed'; type: BlockType; code?: string; level?: number; collapsed?: boolean; sectionSize?: number }>()
 const emit = defineEmits<{ toggle: [] }>()
 </script>
 
 <template>
   <div class="flex flex-wrap items-center gap-x-2 gap-y-1 py-2 pr-2">
-    <slot name="grip" />
-    <button
-      v-if="type === 'section'" type="button" class="icon-btn !text-primary transition-transform" :class="{ '-rotate-90': collapsed }"
-      :title="collapsed ? 'Развернуть раздел' : 'Свернуть раздел'" :aria-label="collapsed ? 'Развернуть раздел' : 'Свернуть раздел'" @click="emit('toggle')"
-    ><MaterialIcon name="expand" class="!size-5" /></button>
-    <slot v-else name="compact" />
-    <div class="inline-flex min-w-0 max-w-full shrink-0 items-center gap-2">
-      <slot name="selection" />
-      <span class="truncate rounded-sm px-2 py-0.5 text-label-medium font-medium" :class="muted ? 'bg-surface-container-highest text-on-surface-variant' : 'bg-secondary-container text-on-secondary-container'">{{ code ? code + ' · ' : '' }}{{ BLOCK_LABELS[type] }}</span>
+    <div class="block-heading flex min-w-0 flex-1 basis-52 items-center gap-1" :data-section-level="level || undefined">
+      <div class="block-header-controls">
+        <slot name="grip" />
+        <button
+          v-if="type === 'section'" type="button" class="row-control !text-primary"
+          :aria-expanded="!collapsed" :title="collapsed ? 'Развернуть раздел' : 'Свернуть раздел'"
+          :aria-label="collapsed ? 'Развернуть раздел' : 'Свернуть раздел'" @click="emit('toggle')"
+        ><MaterialIcon name="expand" class="row-chevron" :class="{ '-rotate-90': collapsed }" /></button>
+        <slot v-else name="compact" />
+        <slot name="selection" />
+      </div>
+      <BlockNumber :code="code" :type="type" show-type />
+      <slot name="title" />
     </div>
-    <slot name="title" />
+    <span v-if="change" class="tag" :class="change === 'new' ? 'bg-success-container text-on-success-container' : 'bg-warning-container text-on-warning-container'">{{ change === 'new' ? 'Новый' : 'Изменён' }}</span>
     <span v-if="type === 'section' && collapsed" class="text-body-small text-on-surface-variant">{{ count(sectionSize ?? 0, WORDS.block) }}</span>
     <slot />
   </div>

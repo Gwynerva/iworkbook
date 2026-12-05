@@ -20,7 +20,7 @@ export default defineNuxtConfig({
         { name: 'viewport', content: 'width=device-width, initial-scale=1' },
         { name: 'color-scheme', content: 'light dark' },
       ],
-      link: [{ rel: 'icon', href: '/favicon.png', id: 'site-favicon' }],
+      link: [{ rel: 'icon', href: '/favicon.png', key: 'site-favicon', id: 'site-favicon' }],
       // Тема и акцент ставятся синхронно в <head> до первой отрисовки: нет ни белого кадра при тёмной теме,
       // ни мигания «чужим» цветом. Новому посетителю акцент выдаётся случайно и запоминается в браузере.
       // Фон первого кадра — --md-surface выбранной схемы (shared/accents.generated.ts).

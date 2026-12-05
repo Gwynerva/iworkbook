@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { EditorContent, useEditor } from '@tiptap/vue-3'
+import { textColors } from '~/utils/textColors'
 import StarterKit from '@tiptap/starter-kit'
 import { TableKit } from '@tiptap/extension-table'
 import TextAlign from '@tiptap/extension-text-align'
@@ -18,6 +19,7 @@ let initialHtml: string | undefined
 const editor = useEditor({
   content: model.value,
   extensions: [
+    ...textColors,
     StarterKit.configure({ link: { openOnClick: false } }),
     TableKit.configure({ table: { resizable: false } }),
     TextAlign.configure({ types: ['heading', 'paragraph'] }),
@@ -44,7 +46,11 @@ async function setLink() {
 }
 
 function insertFile(f: { url: string; name: string; mime: string }) {
-  if (f.mime.startsWith('image/')) editor.value?.chain().focus().setImage({ src: f.url, alt: f.name }).run()
+  if (f.mime.startsWith('image/')) editor.value?.chain().focus().insertContent({
+    type: 'paragraph',
+    attrs: { textAlign: 'center' },
+    content: [{ type: 'image', attrs: { src: f.url, alt: f.name } }],
+  }).run()
   else editor.value?.chain().focus().insertContent({ type: 'text', text: f.name, marks: [{ type: 'link', attrs: { href: f.url, target: '_blank', rel: 'noopener noreferrer' } }] }).run()
   picking.value = null
 }
@@ -65,6 +71,7 @@ onBeforeUnmount(() => editor.value?.destroy())
       <button type="button" class="tool-button italic" :class="{ on: editor.isActive('italic') }" @click="editor.chain().focus().toggleItalic().run()" title="Курсив" aria-label="Курсив"><MaterialIcon name="italic" /></button>
       <button type="button" class="tool-button underline" :class="{ on: editor.isActive('underline') }" @click="editor.chain().focus().toggleUnderline().run()" title="Подчёркнутый" aria-label="Подчёркнутый"><MaterialIcon name="underline" /></button>
       <button type="button" class="tool-button line-through" :class="{ on: editor.isActive('strike') }" @click="editor.chain().focus().toggleStrike().run()" title="Зачёркнутый" aria-label="Зачёркнутый"><MaterialIcon name="strike" /></button>
+      <TextColorTools :editor="editor" />
       <span class="mx-1 h-6 w-px bg-outline-variant" />
       <label v-if="imageWidth!==undefined" class="flex min-w-0 max-w-full flex-wrap items-center gap-2 px-2 text-label-medium text-on-surface-variant">Ширина, px <input v-model="imageInput" type="number" class="input-sm !w-24" :min="Math.min(32,imageMax)" :max="imageMax" step="1" aria-label="Ширина изображения, px" @focus="editingImageWidth=true;imageWidthDirty=false" @input="imageWidthDirty=true" @blur="blurImageWidth" @change="commitImageWidth" @keydown.enter.prevent="commitImageWidth" @keydown.esc.stop="imageInput=imageWidth;imageWidthDirty=false"/></label>
       <button

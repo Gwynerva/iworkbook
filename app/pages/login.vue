@@ -4,6 +4,7 @@ const s = status.value ?? (await refresh())
 if (s.teacher) await navigateTo('/')
 
 const setupMode = computed(() => !status.value?.setupDone)
+useHead({ title: () => pageTitle(setupMode.value ? 'Первый запуск' : 'Вход учителя', 'Рабочие тетради') })
 const code = ref('')
 const name = ref('')
 const password = ref('')

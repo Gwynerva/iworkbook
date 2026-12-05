@@ -8,6 +8,7 @@ export interface WorkbookData {id:string;title:string;iconUrl:string|null;versio
 // Единственная загрузка тетради на странице: редактор получает её отсюда. Обновляется по revision —
 // сервер сообщает workbookChanged после сохранения тетради, правки учеников и порядка ленты.
 const {data:book,refresh}=await useFetch<WorkbookData>(`/api/workbooks/${props.id}`)
+useWorkbookFavicon(() => book.value?.iconUrl)
 const {prompt}=useDialogs()
 const {attempt,upload}=useApi()
 const iconBusy=ref(false),iconInput=ref<HTMLInputElement>()
@@ -30,6 +31,17 @@ const copyAlias=computed(()=>book.value?.copies.find(c=>c.id===copyId.value)?.al
 // Раскладка комнаты — дерево делений (shared/layout.ts); список открытых панелей выводится из него
 const scale=useStoredNumber(`scale:workbook:${props.id}`,100),tree=ref<LayoutNode|null>(null),active=ref(''),expanded=ref<string>()
 const opened=computed(()=>panelIds(tree.value))
+
+const panelScreens = reactive<Record<string,string>>({})
+useHead({ title: () => {
+  const title = book.value?.title
+  if (mode.value === 'edit') return copyId.value
+    ? pageTitle('Редактор копии', copyAlias.value, title)
+    : pageTitle('Редактор', title)
+  const id = expanded.value || active.value
+  const pupil = book.value?.copies.find(copy => copy.id === id && opened.value.includes(id))
+  return pageTitle(pupil && panelScreens[id] || 'Занятие', pupil?.alias, title)
+} })
 
 const names=computed(()=>Object.fromEntries((book.value?.copies||[]).map(c=>[c.id,c.alias])))
 /** Ученики на занятии — в сети или с открытой панелью; им цвета подбираются автоматически и попарно различимыми.
@@ -111,7 +123,7 @@ function summary(c:Pupil){return room.summaries.value[c.id]||c}
   <p v-if="roomStatus==='reconnecting'" class="shrink-0 bg-warning-container px-4 py-1 text-label-medium text-on-warning-container" role="status">Восстанавливаем подключение…</p><p v-if="lastError" role="alert" class="shrink-0 bg-error-container px-4 py-1 text-body-medium text-on-error-container">{{lastError}}</p>
   <main v-if="mode==='edit'" class="min-h-0 flex-1 overflow-y-auto" data-scroll-surface><Suspense><WorkbookEditor :key="copyId||'master'" :id="id" :copy-id="copyId" :workbook="book" :scale="scale" /><template #fallback><div class="grid h-full min-h-40 place-items-center"><UiSpinner /></div></template></Suspense></main>
   <template v-else>
-    <StudyRoomGrid v-if="opened.length" v-model:tree="tree" :names="names" :colors="colors" :aspect="aspect()" :active="active" :expanded="expanded" :narrow="narrow"><template #default="{id:copyId,visible}"><StudyPanel :key="copyId" :copy-id="copyId" :name="book.copies.find(c=>c.id===copyId)?.alias||'Ученик'" :participant="participant(copyId)" :presence-known="participantsKnown" :visible="visible" :scale="scale" :expanded="expanded===copyId" @activate="active=copyId" @close="close(copyId)" @expand="expanded=expanded===copyId?undefined:copyId" @edit="editing=copyId" /></template></StudyRoomGrid>
+    <StudyRoomGrid v-if="opened.length" v-model:tree="tree" :names="names" :colors="colors" :aspect="aspect()" :active="active" :expanded="expanded" :narrow="narrow"><template #default="{id:copyId,visible}"><StudyPanel :key="copyId" :copy-id="copyId" :name="book.copies.find(c=>c.id===copyId)?.alias||'Ученик'" :participant="participant(copyId)" :presence-known="participantsKnown" :visible="visible" :scale="scale" :expanded="expanded===copyId" @screen="panelScreens[copyId]=$event" @activate="active=copyId" @close="close(copyId)" @expand="expanded=expanded===copyId?undefined:copyId" @edit="editing=copyId" /></template></StudyRoomGrid>
     <div v-else class="grid min-h-0 flex-1 place-items-center p-6 text-center"><div class="max-w-sm"><span class="mx-auto grid size-16 place-items-center rounded-full bg-secondary-container text-on-secondary-container"><MaterialIcon name="school" class="!size-8"/></span><h1 class="mt-4 text-headline-small text-on-surface">Комната занятия</h1><p class="mt-2 text-body-medium text-on-surface-variant">{{book.copies.length?'Выберите учеников в нижней ленте. Откройте до шести тетрадей.':'Добавьте учеников, чтобы начать совместную работу.'}}</p><button v-if="!book.copies.length" class="btn-tonal mt-6" @click="addStudent"><MaterialIcon name="add" />Добавить ученика</button></div></div>
     <RoomStudents :students="students" :colors="colors" :presence="presenceMap" :known="participantsKnown" :shown="shown" :opened="opened" :now="now" @open="open" @edit="id=>editing=id" @add="addStudent" @reorder="reorder" />
   </template>
