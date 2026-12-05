@@ -31,7 +31,9 @@ function thrown(work: () => unknown): any {
 }
 function peer(workbookId: string, role: 'student' | 'teacher', copyId?: string) {
   const sent: any[] = []
-  return { context: { workbookId, role, copyId }, sent, send: (s: string) => sent.push(JSON.parse(s)), close: vi.fn() } as any
+  const session = role === 'teacher' ? 'teacher-session' : undefined
+  if (session) db.prepare('INSERT OR IGNORE INTO sessions VALUES (?, ?, ?)').run(session, 0, Date.now() + 60_000)
+  return { context: { workbookId, role, copyId, session }, sent, send: (s: string) => sent.push(JSON.parse(s)), close: vi.fn() } as any
 }
 
 describe('ошибки API', () => {
@@ -87,6 +89,18 @@ describe('защита от потерянных обновлений', () => {
 })
 
 describe('комнаты', () => {
+  it('пассивная вкладка после выхода не получает обновления комнаты', () => {
+    const { id, copy } = setup()
+    const teacher = peer(id, 'teacher')
+    rooms.joinRoom(copy.id, teacher)
+    try {
+      db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(teacher.context.session)
+      rooms.broadcastState(copy.id)
+      rooms.sendTo(teacher, { t: 'workbookChanged' })
+      expect(teacher.close).toHaveBeenCalledWith(4001, 'unauthorized')
+      expect(teacher.sent).toEqual([])
+    } finally { rooms.leaveRoom(copy.id, teacher) }
+  })
   it('новая ссылка отключает только ученика: панель учителя остаётся открытой', () => {
     const { id, copy } = setup()
     const teacher = peer(id, 'teacher'), student = peer(id, 'student', copy.id)
@@ -126,6 +140,33 @@ describe('комнаты', () => {
 })
 
 describe('вход', () => {
+  it('смена пароля во время проверки прежнего пароля отменяет вход', async () => {
+    vi.stubGlobal('defineEventHandler', (handler: unknown) => handler)
+    vi.stubGlobal('getRequestIP', () => 'login-race')
+    vi.stubGlobal('readBody', () => ({ password: 'old-password' }))
+    setSetting('teacher_password', 'old-hash')
+    vi.stubGlobal('verifyPassword', async () => {
+      setSetting('teacher_password', 'new-hash')
+      return true
+    })
+    const login = (await import('../../server/api/auth/login.post')).default as unknown as (event: object) => Promise<unknown>
+    await expect(login({})).rejects.toMatchObject({ statusCode: 401 })
+    expect(db.prepare('SELECT COUNT(*) n FROM sessions').get()).toEqual({ n: 0 })
+  })
+  it('параллельная смена пароля сохраняет результат первого запроса', async () => {
+    vi.stubGlobal('defineEventHandler', (handler: unknown) => handler)
+    vi.stubGlobal('requireTeacher', () => {})
+    vi.stubGlobal('readBody', () => ({ current: 'old-password', password: 'another-password' }))
+    vi.stubGlobal('verifyPassword', async () => true)
+    setSetting('teacher_password', 'old-hash')
+    vi.stubGlobal('hashPassword', async () => {
+      setSetting('teacher_password', 'first-hash')
+      return 'second-hash'
+    })
+    const change = (await import('../../server/api/auth/password.post')).default as unknown as (event: object) => Promise<unknown>
+    await expect(change({})).rejects.toMatchObject({ statusCode: 409 })
+    expect(getSetting('teacher_password')).toBe('first-hash')
+  })
   it('ограничение попыток считается отдельно для каждого IP', () => {
     vi.stubGlobal('getRequestIP', (event: { ip: string }) => event.ip)
     const a = { ip: '203.0.113.1' } as any, b = { ip: '203.0.113.2' } as any

@@ -53,8 +53,16 @@ export function peerRole(peer: Peer): Role {
   return peerState(peer).role as Role
 }
 
+function sendAuthorized(peer: Peer, data: string) {
+  if (peerRole(peer) === 'teacher' && !isSession(peerState(peer).session)) {
+    peer.close(4001, 'unauthorized')
+    return
+  }
+  peer.send(data)
+}
+
 export function sendTo(peer: Peer, msg: ServerMessage) {
-  peer.send(JSON.stringify(msg))
+  sendAuthorized(peer, JSON.stringify(msg))
 }
 
 /** Отправить каждому участнику сообщение, собранное для его роли (для каждой роли — один раз) */
@@ -69,7 +77,7 @@ function broadcast(copyId: string, build: (role: Role) => ServerMessage | undefi
       cache.set(role, msg && JSON.stringify(msg))
     }
     const data = cache.get(role)
-    if (data) peer.send(data)
+    if (data) sendAuthorized(peer, data)
   }
 }
 
