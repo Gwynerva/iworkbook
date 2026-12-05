@@ -1,7 +1,9 @@
 import { DatabaseSync } from 'node:sqlite'
 import { mkdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { schema } from '../db/schema'
+import { checkSchema, schema } from '../db/schema'
+
+import { transaction } from './transaction'
 
 let db: DatabaseSync | undefined
 
@@ -17,10 +19,19 @@ export function useDb(): DatabaseSync {
   if (db) return db
 
   mkdirSync(uploadsDir(), { recursive: true })
-  db = new DatabaseSync(join(dataDir(), 'app.db'))
-  db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;')
-  const initialized = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'workbooks'").get()
-  if (!initialized) db.exec(schema)
+  const connection = new DatabaseSync(join(dataDir(), 'app.db'))
+  try {
+    connection.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;')
+    transaction(connection, () => {
+      const existing = connection.prepare("SELECT 1 FROM sqlite_schema WHERE type = 'table' LIMIT 1").get()
+      if (!existing) connection.exec(schema)
+      checkSchema(connection)
+    })
+    db = connection
+  } catch (error) {
+    connection.close()
+    throw error
+  }
   return db
 }
 

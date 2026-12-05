@@ -1,4 +1,6 @@
+import { checkSchema } from '../db/schema'
+
 export default defineEventHandler(() => {
-  useDb().prepare('SELECT 1').get()
+  checkSchema(useDb())
   return { ok: true }
 })

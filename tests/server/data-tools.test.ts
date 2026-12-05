@@ -25,3 +25,34 @@ it('restores a consistent SQLite snapshot and uploads while preserving previous 
   expect(()=>restoreData(data,root)).toThrow('раздельными')
   await expect(backupData(data,copy)).rejects.toThrow('уже существует')
 })
+
+it.each([
+  ['incomplete schema', 'DROP TABLE highlights', /schema/],
+  ['dangling reference', "PRAGMA foreign_keys = OFF; INSERT INTO highlights VALUES ('missing','block','[]')", /foreign key/],
+  ['missing upload', "INSERT INTO files VALUES ('image','image.png','image/png',8,0)", /incomplete upload/],
+  ['truncated upload', "INSERT INTO files VALUES ('short','short.png','image/png',12,0)", /incomplete upload/],
+] as const)('rejects a snapshot with %s before changing active data', async (_label, damage, expected) => {
+  const root = mkdtempSync(join(tmpdir(), 'iworkbook-invalid-backup-'))
+  temporary.push(root)
+  const data = join(root, 'data')
+  const copy = join(root, 'copy')
+  mkdirSync(join(data, 'uploads'), { recursive: true })
+  const original = new DatabaseSync(join(data, 'app.db'))
+  original.exec(schema)
+  original.close()
+  await backupData(data, copy)
+  const damaged = new DatabaseSync(join(copy, 'app.db'))
+  damaged.exec(damage)
+  damaged.close()
+  writeFileSync(join(copy, 'uploads', 'short'), 'x')
+  expect(() => restoreData(data, copy)).toThrow(expected)
+  const retry = join(root, 'retry')
+  await expect(backupData(copy, retry)).rejects.toThrow(expected)
+  expect(existsSync(retry)).toBe(false)
+  const active = new DatabaseSync(join(data, 'app.db'), { readOnly: true })
+  try {
+    expect(active.prepare('SELECT count(*) AS n FROM highlights').get()).toEqual({ n: 0 })
+  } finally {
+    active.close()
+  }
+})

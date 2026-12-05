@@ -1,6 +1,7 @@
-import { DatabaseSync, backup } from 'node:sqlite'
-import { mkdirSync, existsSync, cpSync, renameSync, readFileSync, writeFileSync, realpathSync } from 'node:fs'
+import { DatabaseSync } from 'node:sqlite'
+import { lstatSync, mkdtempSync, rmSync, mkdirSync, existsSync, cpSync, renameSync, readFileSync, writeFileSync, realpathSync } from 'node:fs'
 import { resolve, join, dirname, basename, relative, sep, isAbsolute } from 'node:path'
+import { checkSchema } from '../server/db/schema.ts'
 import { pathToFileURL } from 'node:url'
 
 function containsPath(parent, child) {
@@ -13,27 +14,46 @@ function resolveDestination(path) {
   return join(resolveDestination(dirname(path)), basename(path))
 }
 
-function checkDb(path) {
-  const db=new DatabaseSync(path,{readOnly:true})
+function checkSnapshot(directory) {
+  const uploads = join(directory, 'uploads')
+  if (!lstatSync(uploads).isDirectory()) throw new Error('Invalid uploads directory')
+  const db = new DatabaseSync(join(directory, 'app.db'), { readOnly: true })
   try {
-    if(db.prepare('PRAGMA integrity_check').get().integrity_check!=='ok') throw new Error('Повреждённая база')
-    for(const table of ['workbooks','copies','settings']) db.prepare(`SELECT 1 FROM ${table} LIMIT 1`).get()
-  } finally {db.close()}
+    checkSchema(db)
+    if (db.prepare('PRAGMA integrity_check').get().integrity_check !== 'ok') throw new Error('Invalid SQLite snapshot')
+    if (db.prepare('PRAGMA foreign_key_check').get()) throw new Error('Broken foreign key')
+    for (const { id, size } of db.prepare('SELECT id, size FROM files').iterate()) {
+      if (!/^[A-Za-z0-9_-]+$/.test(id)) throw new Error('Invalid upload ID')
+      const file = lstatSync(join(uploads, id), { throwIfNoEntry: false })
+      if (!file?.isFile() || file.size !== size) throw new Error(`Missing or incomplete upload: ${id}`)
+    }
+  } finally {
+    db.close()
+  }
 }
 export async function backupData(directory, output) {
-  directory=realpathSync(directory); output=resolveDestination(resolve(output))
-  if(containsPath(directory,output))throw new Error('Резервная копия должна находиться вне каталога данных')
-  if(existsSync(output))throw new Error('Каталог резервной копии уже существует')
-  if(!existsSync(join(directory,'app.db')))throw new Error('База не найдена')
-  checkDb(join(directory,'app.db'))
-  mkdirSync(output,{recursive:true})
-  const db=new DatabaseSync(join(directory,'app.db'),{readOnly:true})
-  try {await backup(db,join(output,'app.db'))} finally {db.close()}
-  if(existsSync(join(directory,'uploads')))cpSync(join(directory,'uploads'),join(output,'uploads'),{recursive:true})
-  else mkdirSync(join(output,'uploads'))
-  writeFileSync(join(output,'manifest.json'),JSON.stringify({version:1,createdAt:new Date().toISOString()}))
-  checkDb(join(output,'app.db'))
-  return {output}
+  directory = realpathSync(directory)
+  output = resolveDestination(resolve(output))
+  if (containsPath(directory, output)) throw new Error('Резервная копия должна находиться вне каталога данных')
+  mkdirSync(dirname(output), { recursive: true })
+  if (existsSync(output)) throw new Error('Каталог резервной копии уже существует')
+  mkdirSync(output)
+  try {
+    const db = new DatabaseSync(join(directory, 'app.db'), { readOnly: true })
+    try {
+      db.prepare('VACUUM INTO ?').run(join(output, 'app.db'))
+    } finally {
+      db.close()
+    }
+    if (existsSync(join(directory, 'uploads'))) cpSync(join(directory, 'uploads'), join(output, 'uploads'), { recursive: true })
+    else mkdirSync(join(output, 'uploads'))
+    checkSnapshot(output)
+    writeFileSync(join(output, 'manifest.json'), JSON.stringify({ version: 1, createdAt: new Date().toISOString() }))
+    return { output }
+  } catch (error) {
+    rmSync(output, { recursive: true, force: true })
+    throw error
+  }
 }
 export function restoreData(directory, input) {
   input=realpathSync(input); directory=resolve(directory)
@@ -43,12 +63,15 @@ export function restoreData(directory, input) {
   if(existsSync(directory))directory=realpathSync(directory)
   if(containsPath(directory,input)||containsPath(input,directory))throw new Error('Резервная копия и данные должны быть раздельными каталогами')
   if(JSON.parse(readFileSync(join(input,'manifest.json'),'utf8')).version!==1)throw new Error('Неизвестный формат копии')
-  checkDb(join(input,'app.db'))
-  if(!existsSync(join(input,'uploads')))throw new Error('Нет каталога uploads')
-  const staged=directory+`.restore-${Date.now()}`
-  mkdirSync(staged)
-  cpSync(join(input,'app.db'),join(staged,'app.db'))
-  cpSync(join(input,'uploads'),join(staged,'uploads'),{recursive:true})
+  const staged = mkdtempSync(directory + '.restore-')
+  try {
+    cpSync(join(input, 'app.db'), join(staged, 'app.db'))
+    cpSync(join(input, 'uploads'), join(staged, 'uploads'), { recursive: true })
+    checkSnapshot(staged)
+  } catch (error) {
+    rmSync(staged, { recursive: true, force: true })
+    throw error
+  }
   const previous=existsSync(directory)?directory+`.before-restore-${Date.now()}`:undefined
   if(previous)renameSync(directory,previous)
   try{renameSync(staged,directory)}catch(error){if(previous)renameSync(previous,directory);throw error}

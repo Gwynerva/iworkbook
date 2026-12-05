@@ -15,6 +15,7 @@ ENV NODE_ENV=production \
     TZ=Europe/Moscow
 COPY --from=build /app/.output ./.output
 COPY scripts/data-tools.mjs ./scripts/data-tools.mjs
+COPY server/db/schema.ts ./server/db/schema.ts
 VOLUME /data
 EXPOSE 3000
 CMD ["node", ".output/server/index.mjs"]

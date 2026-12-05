@@ -1,3 +1,5 @@
+import { DatabaseSync } from 'node:sqlite'
+
 // workbooks.doc_json — блоки мастер-тетради в каноническом виде (shared/blocks), version растёт с каждым сохранением.
 // copies.settings_json — настройки копии и её собственные блоки. Данные ученика привязаны к (copy_id, block_id).
 export const schema = `
@@ -69,3 +71,35 @@ export const schema = `
   );
 
 `
+
+function tableSignature(db: DatabaseSync, table: string) {
+  const columns = db.prepare('SELECT * FROM pragma_table_info(?) ORDER BY cid').all(table)
+  const keys = db.prepare('SELECT * FROM pragma_foreign_key_list(?) ORDER BY id, seq').all(table)
+  const indexes = db.prepare("SELECT origin, name FROM pragma_index_list(?) WHERE origin IN ('pk', 'u') ORDER BY name").all(table)
+  const unique = indexes.map(({ origin, name }) => [
+    origin, db.prepare('SELECT name FROM pragma_index_info(?) ORDER BY seqno').all(name!),
+  ])
+  return JSON.stringify([columns, keys, unique])
+}
+
+let required: Map<string, string> | undefined
+const checkedVersion = new WeakMap<DatabaseSync, number>()
+
+export function checkSchema(db: DatabaseSync) {
+  const version = Number(db.prepare('PRAGMA schema_version').get()?.schema_version)
+  if (checkedVersion.get(db) === version) return
+  if (!required) {
+    const reference = new DatabaseSync(':memory:')
+    try {
+      reference.exec(schema)
+      const tables = reference.prepare("SELECT name FROM sqlite_schema WHERE type = 'table'").all()
+      required = new Map(tables.map(({ name }) => [String(name), tableSignature(reference, String(name))]))
+    } finally {
+      reference.close()
+    }
+  }
+  for (const [table, expected] of required) {
+    if (tableSignature(db, table) !== expected) throw new Error(`Incompatible schema for table ${table}`)
+  }
+  checkedVersion.set(db, version)
+}

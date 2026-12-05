@@ -8,11 +8,14 @@ export default defineEventHandler(async (event) => {
   const own = orderedCopies(row.id)
   const byId = new Map(own.map((c) => [c.id, c]))
   const wanted = [...new Set(ids as string[])].filter((id) => byId.has(id))
-  const order = [...wanted.map((id) => byId.get(id)!), ...own.filter((c) => !wanted.includes(c.id))]
-  order.forEach((copy, i) => {
-    if (copy.settings.order === i) return
-    copy.settings.order = i
-    saveSettings(copy)
+  const selected = new Set(wanted)
+  const order = [...wanted.map((id) => byId.get(id)!), ...own.filter((c) => !selected.has(c.id))]
+  transaction(useDb(), () => {
+    order.forEach((copy, i) => {
+      if (copy.settings.order === i) return
+      copy.settings.order = i
+      saveSettings(copy)
+    })
   })
   broadcastWorkbook(row.id)
   return { ok: true }
